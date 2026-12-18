@@ -123,6 +123,18 @@ Open your browser at **`http://127.0.0.1:8787`** — Aura F v7.1 launches direct
 
 ---
 
+## ☕ Support & Donate
+
+Aura F is shared openly for research and testing. If you find this project helpful and would like to support ongoing live verification, server costs, and future improvements, **every `$1 USDT` donation helps make Aura even better** — thank you!
+
+| Asset / Network | Wallet Address |
+|---|---|
+| **USDT / TRX (`TRON · TRC20`)** | ``TAA8J79K11qqwpMmh5cLqPmgsAkJ95yJam`` |
+
+> *Please ensure you select the **TRON (`TRX` / `TRC20`)** network when sending. Donations are completely voluntary and greatly appreciated.*
+
+---
+
 ## 📜 License
 
 Released under the [MIT License](LICENSE). Provided **"AS IS"**, without warranty of any kind.
