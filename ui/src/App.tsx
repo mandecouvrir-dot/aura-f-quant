@@ -3568,8 +3568,19 @@ function FuturesWorkspace({
   const [linkOn, setLinkOn] = useState<boolean>((fs?.config.link_enabled ?? 1) === 1);
   const [avaxOn, setAvaxOn] = useState<boolean>((fs?.config.avax_enabled ?? 1) === 1);
   const [uniOn, setUniOn] = useState<boolean>((fs?.config.uni_enabled ?? 1) === 1);
+  const [extraOn, setExtraOn] = useState<Record<string, boolean>>({
+    LTCUSDT: (fs?.config.ltc_enabled ?? 1) === 1,
+    DOTUSDT: (fs?.config.dot_enabled ?? 1) === 1,
+    ATOMUSDT: (fs?.config.atom_enabled ?? 1) === 1,
+    ETCUSDT: (fs?.config.etc_enabled ?? 1) === 1,
+    FILUSDT: (fs?.config.fil_enabled ?? 1) === 1,
+    ALGOUSDT: (fs?.config.algo_enabled ?? 1) === 1,
+    AAVEUSDT: (fs?.config.aave_enabled ?? 1) === 1,
+    BCHUSDT: (fs?.config.bch_enabled ?? 1) === 1,
+    TRXUSDT: (fs?.config.trx_enabled ?? 1) === 1,
+  });
   const [autopilotOn, setAutopilotOn] = useState<boolean>((fs?.config.autopilot_enabled ?? 0) === 1);
-  const [chartSym, setChartSym] = useState<'BTCUSDT' | 'ETHUSDT' | 'BNBUSDT' | 'SOLUSDT' | 'XRPUSDT' | 'DOGEUSDT' | 'ADAUSDT' | 'NEARUSDT' | 'SUIUSDT' | 'LINKUSDT' | 'AVAXUSDT' | 'UNIUSDT'>('BNBUSDT');
+  const [chartSym, setChartSym] = useState<string>('BNBUSDT');
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
   const hydratedModeRef = useRef<string | null>(null);
@@ -3604,6 +3615,17 @@ function FuturesWorkspace({
       setLinkOn((lc.link_enabled ?? 1) === 1);
       setAvaxOn((lc.avax_enabled ?? 1) === 1);
       setUniOn((lc.uni_enabled ?? 1) === 1);
+      setExtraOn({
+        LTCUSDT: (lc.ltc_enabled ?? 1) === 1,
+        DOTUSDT: (lc.dot_enabled ?? 1) === 1,
+        ATOMUSDT: (lc.atom_enabled ?? 1) === 1,
+        ETCUSDT: (lc.etc_enabled ?? 1) === 1,
+        FILUSDT: (lc.fil_enabled ?? 1) === 1,
+        ALGOUSDT: (lc.algo_enabled ?? 1) === 1,
+        AAVEUSDT: (lc.aave_enabled ?? 1) === 1,
+        BCHUSDT: (lc.bch_enabled ?? 1) === 1,
+        TRXUSDT: (lc.trx_enabled ?? 1) === 1,
+      });
       setAutopilotOn((lc.autopilot_enabled ?? 0) === 1);
     } else {
       if (!fs) return;
@@ -3741,22 +3763,23 @@ function FuturesWorkspace({
   const kpiSpan = Math.max(1, targetEq - initBal);
   const kpiProg = Math.max(0, Math.min(100, ((eq - initBal) / kpiSpan) * 100));
   const curNotional = +(margin * leverage).toFixed(2);
-  const futSymbols = ['BTCUSDT', 'ETHUSDT', 'BNBUSDT', 'SOLUSDT', 'XRPUSDT', 'DOGEUSDT', 'ADAUSDT', 'NEARUSDT', 'SUIUSDT', 'LINKUSDT', 'AVAXUSDT', 'UNIUSDT'] as const;
+  const futSymbols = [
+    'BTCUSDT', 'ETHUSDT', 'BNBUSDT', 'SOLUSDT', 'XRPUSDT', 'DOGEUSDT', 'ADAUSDT',
+    'NEARUSDT', 'SUIUSDT', 'LINKUSDT', 'AVAXUSDT', 'UNIUSDT',
+    'LTCUSDT', 'DOTUSDT', 'ATOMUSDT', 'ETCUSDT', 'FILUSDT', 'ALGOUSDT',
+    'AAVEUSDT', 'BCHUSDT', 'TRXUSDT',
+  ] as const;
   type FutSym = (typeof futSymbols)[number];
-  const futuresMinNotional: Record<FutSym, number> = {
-    BTCUSDT: fl?.symbol_limits?.BTCUSDT?.min_notional ?? 50,
+  const futuresMinNotional: Record<string, number> = {
+    BTCUSDT: fl?.symbol_limits?.BTCUSDT?.min_notional ?? 100,
     ETHUSDT: fl?.symbol_limits?.ETHUSDT?.min_notional ?? 20,
-    BNBUSDT: fl?.symbol_limits?.BNBUSDT?.min_notional ?? 5,
-    SOLUSDT: fl?.symbol_limits?.SOLUSDT?.min_notional ?? 5,
-    XRPUSDT: fl?.symbol_limits?.XRPUSDT?.min_notional ?? 5,
-    DOGEUSDT: fl?.symbol_limits?.DOGEUSDT?.min_notional ?? 5,
-    ADAUSDT: fl?.symbol_limits?.ADAUSDT?.min_notional ?? 5,
-    NEARUSDT: fl?.symbol_limits?.NEARUSDT?.min_notional ?? 5,
-    SUIUSDT: fl?.symbol_limits?.SUIUSDT?.min_notional ?? 5,
     LINKUSDT: fl?.symbol_limits?.LINKUSDT?.min_notional ?? 20,
-    AVAXUSDT: fl?.symbol_limits?.AVAXUSDT?.min_notional ?? 5,
-    UNIUSDT: fl?.symbol_limits?.UNIUSDT?.min_notional ?? 5,
   };
+  for (const s of futSymbols) {
+    if (futuresMinNotional[s] == null) {
+      futuresMinNotional[s] = fl?.symbol_limits?.[s]?.min_notional ?? 5;
+    }
+  }
   const fmtFutPx = (sym: string, px?: number | null) => {
     if (px == null) return '—';
     if (sym === 'BTCUSDT') return `$${px.toFixed(1)}`;
@@ -4226,11 +4249,16 @@ function FuturesWorkspace({
                           </button>
                         ))}
                       </div>
+                      {apStat?.tier_label && (
+                        <div style={{ fontSize: 10, fontWeight: 800, color: '#fde68a', padding: '3px 7px', background: 'rgba(0,0,0,0.35)', border: '1px solid rgba(168,85,247,0.45)', borderRadius: 4 }}>
+                          {apStat.tier_label} · DD {(apStat.drawdown_pct ?? 0).toFixed(1)}% · Peak ${(apStat.peak_equity_usd ?? eq).toFixed(2)}
+                        </div>
+                      )}
                       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, fontSize: 10, color: '#e9d5ff' }}>
                         <span>
                           {t('apDynMargin')} <strong>${dynMargin.toFixed(2)}</strong> ({leverage}x = <strong>${(dynMargin * leverage).toFixed(0)}</strong>)
                         </span>
-                        <span>· <strong>{t('apMaxTrades')}</strong></span>
+                        <span>· <strong>Max {apStat?.max_open_trades ?? 5} ({apStat?.max_same_dir ?? 3}/dir)</strong></span>
                         <span>· {t('apEarlyExit')} <strong style={{ color: 'var(--green)' }}>{t('onWord')}</strong></span>
                         {(pLong > 0 || pShort > 0) && (
                           <span style={{ color: 'var(--amber-bright)', fontWeight: 800 }}>
@@ -4401,6 +4429,15 @@ function FuturesWorkspace({
                   LINKUSDT: linkOn,
                   AVAXUSDT: avaxOn,
                   UNIUSDT: uniOn,
+                  LTCUSDT: extraOn.LTCUSDT ?? true,
+                  DOTUSDT: extraOn.DOTUSDT ?? true,
+                  ATOMUSDT: extraOn.ATOMUSDT ?? true,
+                  ETCUSDT: extraOn.ETCUSDT ?? true,
+                  FILUSDT: extraOn.FILUSDT ?? true,
+                  ALGOUSDT: extraOn.ALGOUSDT ?? true,
+                  AAVEUSDT: extraOn.AAVEUSDT ?? true,
+                  BCHUSDT: extraOn.BCHUSDT ?? true,
+                  TRXUSDT: extraOn.TRXUSDT ?? true,
                 };
                 const checked = stateMap[sym];
                 const selectedChart = chartSym === sym;
@@ -4419,6 +4456,17 @@ function FuturesWorkspace({
                   setLinkOn(next.LINKUSDT);
                   setAvaxOn(next.AVAXUSDT);
                   setUniOn(next.UNIUSDT);
+                  setExtraOn({
+                    LTCUSDT: next.LTCUSDT,
+                    DOTUSDT: next.DOTUSDT,
+                    ATOMUSDT: next.ATOMUSDT,
+                    ETCUSDT: next.ETCUSDT,
+                    FILUSDT: next.FILUSDT,
+                    ALGOUSDT: next.ALGOUSDT,
+                    AAVEUSDT: next.AAVEUSDT,
+                    BCHUSDT: next.BCHUSDT,
+                    TRXUSDT: next.TRXUSDT,
+                  });
                   saveActiveFutConfig({
                     btc_enabled: next.BTCUSDT,
                     eth_enabled: next.ETHUSDT,
@@ -4432,6 +4480,15 @@ function FuturesWorkspace({
                     link_enabled: next.LINKUSDT,
                     avax_enabled: next.AVAXUSDT,
                     uni_enabled: next.UNIUSDT,
+                    ltc_enabled: next.LTCUSDT,
+                    dot_enabled: next.DOTUSDT,
+                    atom_enabled: next.ATOMUSDT,
+                    etc_enabled: next.ETCUSDT,
+                    fil_enabled: next.FILUSDT,
+                    algo_enabled: next.ALGOUSDT,
+                    aave_enabled: next.AAVEUSDT,
+                    bch_enabled: next.BCHUSDT,
+                    trx_enabled: next.TRXUSDT,
                   }).catch(() => {});
                 };
                 return (
@@ -4701,6 +4758,15 @@ function FuturesWorkspace({
               LINKUSDT: linkOn,
               AVAXUSDT: avaxOn,
               UNIUSDT: uniOn,
+              LTCUSDT: extraOn.LTCUSDT ?? true,
+              DOTUSDT: extraOn.DOTUSDT ?? true,
+              ATOMUSDT: extraOn.ATOMUSDT ?? true,
+              ETCUSDT: extraOn.ETCUSDT ?? true,
+              FILUSDT: extraOn.FILUSDT ?? true,
+              ALGOUSDT: extraOn.ALGOUSDT ?? true,
+              AAVEUSDT: extraOn.AAVEUSDT ?? true,
+              BCHUSDT: extraOn.BCHUSDT ?? true,
+              TRXUSDT: extraOn.TRXUSDT ?? true,
             };
             const enabledAssets = (fs?.assets ?? []).filter((a) => enabledMap[a.symbol]);
             return (

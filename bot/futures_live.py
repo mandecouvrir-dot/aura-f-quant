@@ -1,15 +1,18 @@
-"""Aura F Live — Real Binance USDT-M Futures Execution Engine (Swing 1H / 2H / 3H).
+"""Aura F v7.2 Institutional — Real Binance USDT-M Futures Execution Engine (Adaptive Fog Radar).
 
-Uses the existing Binance API key/secret from `.env` (shared with Aura Prediction).
-Safety features:
+Uses the Binance API key/secret from `.env`.
+v7.2 Institutional Safety & Execution Upgrades:
   - Always starts with `auto_enabled = False`.
   - Verifies `enableFutures` API permission before allowing live orders.
-  - Uses exact Binance exchangeInfo limits (minNotional, stepSize, tickSize) for all 7 coins:
-    BTCUSDT ($50), ETHUSDT ($20), BNBUSDT ($5), SOLUSDT ($5), XRPUSDT ($5), DOGEUSDT ($5), ADAUSDT ($5).
-  - Immediately places server-side STOP_MARKET (SL), TAKE_PROFIT_MARKET (TP), and
-    TRAILING_STOP_MARKET orders directly on Binance servers so trades remain 100% protected
-    even if the laptop sleeps, shuts down, or loses internet!
-  - Enforces KPI Target Auto-Stop and Max Drawdown % Auto-Stop.
+  - Audited v7.2 defaults: 20 Pure-20 top-liquid USDT-M Futures coins, 4H + 1D closed-candle signals,
+    5x ISOLATED, SL 3.0%, TP 10.0%, Trailing 2.5% / 1.2%.
+  - Persistent High-Water Mark (`peak_equity`) + 3-Tier Global Drawdown Brake + Adaptive Fog Radar:
+      * T0 (DD < 15%)      : 10.0%/trade, Max 5 open, Max 3 same-dir, Fog Radar standby
+      * T1 (15% <= DD <25%): 6.5%/trade, Max 3 open, Max 2 same-dir, Fog Radar Body >= 45%
+      * T2 (DD >= 25%)     : 4.5%/trade, Max 2 open, Max 1 same-dir, Fog Radar Body >= 50%
+  - True 8-Hour (2 x 4H candles) direction loss circuit breaker via exact `/fapi/v1/income` PnL.
+  - Guaranteed server-side Stop-Loss (3 attempts + Algo/Standard fallback -> immediate MARKET emergency close if failed).
+  - Continuous Protection Watchdog supporting all 5 concurrent positions.
 """
 from __future__ import annotations
 
@@ -26,7 +29,16 @@ from typing import Any, Optional
 import requests
 
 from bot.binance_bridge import _mask_key, _read_env_keys
-from bot.futures_sim import ASSETS, futures_sim
+from bot.futures_sim import (
+    ASSETS,
+    COIN_CFG_KEYS,
+    DEFAULT_ON_V72,
+    DIR_PAUSE_SECONDS_V72,
+    SYMBOL_COOLDOWN_SECONDS_V72,
+    compute_v72_autopilot_tier,
+    futures_sim,
+)
+from bot.telegram_notify import tg_notifier
 
 ROOT = Path(__file__).resolve().parent.parent
 DB_PATH = ROOT / "trades.db"
@@ -34,13 +46,18 @@ FAPI_BASE = "https://fapi.binance.com"
 SPOT_BASE = "https://api.binance.com"
 
 _SESSION = requests.Session()
-_SESSION.headers.update({"User-Agent": "Aura-F-Live/1.0"})
+_SESSION.headers.update({"User-Agent": "Aura-F-Live/7.2"})
 _LOCK = threading.Lock()
 
 
 def _conn() -> sqlite3.Connection:
     c = sqlite3.connect(DB_PATH, timeout=15)
     c.row_factory = sqlite3.Row
+    try:
+        c.execute("PRAGMA journal_mode=WAL;")
+        c.execute("PRAGMA busy_timeout=15000;")
+    except Exception:
+        pass
     return c
 
 
@@ -50,17 +67,18 @@ def init_futures_live_db() -> None:
             """
             CREATE TABLE IF NOT EXISTS futures_live_config (
                 id INTEGER PRIMARY KEY CHECK (id = 1),
-                target_equity_usd REAL NOT NULL DEFAULT 42.0,
-                max_loss_pct REAL NOT NULL DEFAULT 25.0,
+                target_equity_usd REAL NOT NULL DEFAULT 100.0,
+                max_loss_pct REAL NOT NULL DEFAULT 30.0,
                 margin_per_trade REAL NOT NULL DEFAULT 5.0,
+                peak_equity REAL NOT NULL DEFAULT 0.0,
                 leverage INTEGER NOT NULL DEFAULT 5,
-                timeframe TEXT NOT NULL DEFAULT '1h',
-                sl_pct REAL NOT NULL DEFAULT 1.50,
-                tp_pct REAL NOT NULL DEFAULT 4.00,
-                trail_activate_pct REAL NOT NULL DEFAULT 1.20,
-                trail_callback_pct REAL NOT NULL DEFAULT 0.60,
+                timeframe TEXT NOT NULL DEFAULT '4h',
+                sl_pct REAL NOT NULL DEFAULT 3.00,
+                tp_pct REAL NOT NULL DEFAULT 10.00,
+                trail_activate_pct REAL NOT NULL DEFAULT 2.50,
+                trail_callback_pct REAL NOT NULL DEFAULT 1.20,
                 btc_enabled INTEGER NOT NULL DEFAULT 0,
-                eth_enabled INTEGER NOT NULL DEFAULT 0,
+                eth_enabled INTEGER NOT NULL DEFAULT 1,
                 bnb_enabled INTEGER NOT NULL DEFAULT 1,
                 sol_enabled INTEGER NOT NULL DEFAULT 1,
                 xrp_enabled INTEGER NOT NULL DEFAULT 1,
@@ -71,30 +89,76 @@ def init_futures_live_db() -> None:
                 link_enabled INTEGER NOT NULL DEFAULT 1,
                 avax_enabled INTEGER NOT NULL DEFAULT 1,
                 uni_enabled INTEGER NOT NULL DEFAULT 1,
+                ltc_enabled INTEGER NOT NULL DEFAULT 1,
+                dot_enabled INTEGER NOT NULL DEFAULT 1,
+                atom_enabled INTEGER NOT NULL DEFAULT 1,
+                etc_enabled INTEGER NOT NULL DEFAULT 1,
+                fil_enabled INTEGER NOT NULL DEFAULT 1,
+                algo_enabled INTEGER NOT NULL DEFAULT 1,
+                aave_enabled INTEGER NOT NULL DEFAULT 1,
+                bch_enabled INTEGER NOT NULL DEFAULT 1,
+                trx_enabled INTEGER NOT NULL DEFAULT 1,
+                autopilot_enabled INTEGER NOT NULL DEFAULT 1,
+                v71_migrated INTEGER NOT NULL DEFAULT 1,
+                v72_migrated INTEGER NOT NULL DEFAULT 1,
                 updated_ts REAL NOT NULL
             )
             """
         )
         existing_cols = {r[1] for r in c.execute("PRAGMA table_info(futures_live_config)").fetchall()}
         for col, ddl in (
+            ("peak_equity", "REAL NOT NULL DEFAULT 0.0"),
             ("near_enabled", "INTEGER NOT NULL DEFAULT 1"),
             ("sui_enabled", "INTEGER NOT NULL DEFAULT 1"),
             ("link_enabled", "INTEGER NOT NULL DEFAULT 1"),
             ("avax_enabled", "INTEGER NOT NULL DEFAULT 1"),
             ("uni_enabled", "INTEGER NOT NULL DEFAULT 1"),
-            ("autopilot_enabled", "INTEGER NOT NULL DEFAULT 0"),
+            ("ltc_enabled", "INTEGER NOT NULL DEFAULT 1"),
+            ("dot_enabled", "INTEGER NOT NULL DEFAULT 1"),
+            ("atom_enabled", "INTEGER NOT NULL DEFAULT 1"),
+            ("etc_enabled", "INTEGER NOT NULL DEFAULT 1"),
+            ("fil_enabled", "INTEGER NOT NULL DEFAULT 1"),
+            ("algo_enabled", "INTEGER NOT NULL DEFAULT 1"),
+            ("aave_enabled", "INTEGER NOT NULL DEFAULT 1"),
+            ("bch_enabled", "INTEGER NOT NULL DEFAULT 1"),
+            ("trx_enabled", "INTEGER NOT NULL DEFAULT 1"),
+            ("autopilot_enabled", "INTEGER NOT NULL DEFAULT 1"),
+            ("v71_migrated", "INTEGER NOT NULL DEFAULT 1"),
+            ("v72_migrated", "INTEGER NOT NULL DEFAULT 0"),
+            ("session_start_balance", "REAL NOT NULL DEFAULT 0.0"),
         ):
             if col not in existing_cols:
                 c.execute(f"ALTER TABLE futures_live_config ADD COLUMN {col} {ddl}")
-        row = c.execute("SELECT id FROM futures_live_config WHERE id = 1").fetchone()
+        row = c.execute("SELECT id, v72_migrated FROM futures_live_config WHERE id = 1").fetchone()
         if row is None:
             c.execute(
                 """
                 INSERT INTO futures_live_config
-                    (id, target_equity_usd, max_loss_pct, margin_per_trade, leverage, timeframe,
+                    (id, target_equity_usd, max_loss_pct, margin_per_trade, peak_equity, leverage, timeframe,
                      sl_pct, tp_pct, trail_activate_pct, trail_callback_pct,
-                     btc_enabled, eth_enabled, bnb_enabled, sol_enabled, xrp_enabled, doge_enabled, ada_enabled, updated_ts)
-                VALUES (1, 42.0, 25.0, 5.0, 5, '1h', 1.50, 1.50, 1.20, 0.60, 0, 0, 1, 1, 1, 1, 1, ?)
+                     btc_enabled, eth_enabled, bnb_enabled, sol_enabled, xrp_enabled, doge_enabled, ada_enabled,
+                     near_enabled, sui_enabled, link_enabled, avax_enabled, uni_enabled,
+                     ltc_enabled, dot_enabled, atom_enabled, etc_enabled, fil_enabled, algo_enabled,
+                     aave_enabled, bch_enabled, trx_enabled,
+                     autopilot_enabled, v71_migrated, v72_migrated, updated_ts)
+                VALUES (1, 100.0, 30.0, 5.0, 0.0, 5, '4h', 3.00, 10.00, 2.50, 1.20,
+                        0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, ?)
+                """,
+                (time.time(),),
+            )
+        elif int(row["v72_migrated"] or 0) == 0:
+            # One-time migration to audited Aura F v7.2 Institutional (Pure-20 + Adaptive Fog Radar)
+            c.execute(
+                """
+                UPDATE futures_live_config
+                SET max_loss_pct=30.0, leverage=5, timeframe='4h',
+                    sl_pct=3.00, tp_pct=10.00, trail_activate_pct=2.50, trail_callback_pct=1.20,
+                    btc_enabled=0, eth_enabled=1, bnb_enabled=1, sol_enabled=1, xrp_enabled=1,
+                    doge_enabled=1, ada_enabled=1, near_enabled=1, sui_enabled=1, link_enabled=1,
+                    avax_enabled=1, uni_enabled=1, ltc_enabled=1, dot_enabled=1, atom_enabled=1,
+                    etc_enabled=1, fil_enabled=1, algo_enabled=1, aave_enabled=1, bch_enabled=1,
+                    trx_enabled=1, autopilot_enabled=1, v71_migrated=1, v72_migrated=1, updated_ts=?
+                WHERE id = 1
                 """,
                 (time.time(),),
             )
@@ -111,6 +175,17 @@ def init_futures_live_db() -> None:
                 status TEXT NOT NULL,
                 reason TEXT,
                 error TEXT
+            )
+            """
+        )
+        c.execute(
+            """
+            CREATE TABLE IF NOT EXISTS futures_bar_guard (
+                engine TEXT NOT NULL,
+                symbol TEXT NOT NULL,
+                last_bar_ts INTEGER NOT NULL DEFAULT 0,
+                last_trade_ts REAL NOT NULL DEFAULT 0.0,
+                PRIMARY KEY (engine, symbol)
             )
             """
         )
@@ -150,6 +225,12 @@ class AuraFLiveEngine:
         self.available_balance: Optional[float] = None
         self.unrealized_pnl: float = 0.0
         self.session_start_balance: Optional[float] = None
+        try:
+            _ss = float(self.get_config().get("session_start_balance") or 0.0)
+            if _ss > 0.0:
+                self.session_start_balance = _ss
+        except Exception:
+            pass
         self.open_positions: list[dict[str, Any]] = []
         self.open_algo_orders: list[dict[str, Any]] = []
         self.symbol_limits: dict[str, dict[str, Any]] = {}
@@ -157,10 +238,50 @@ class AuraFLiveEngine:
         self._time_sync_ts: float = 0.0
         self._limits_ts: float = 0.0
         self._last_trade_ts: dict[str, float] = {}
+        self._last_signal_bar_ts: dict[str, int] = {}
         self._prev_positions: dict[str, str] = {}
         self._prev_wallet: Optional[float] = None
         self.dir_loss_streak: dict[str, int] = {"LONG": 0, "SHORT": 0}
         self.dir_pause_until: dict[str, float] = {"LONG": 0.0, "SHORT": 0.0}
+        self._load_bar_guard()
+        # Ensure signal scanner timeframe is always synced with Live config right from startup
+        try:
+            live_tf = str(self.get_config().get("timeframe") or "4h").lower()
+            sim_tf = str(futures_sim.get_config().get("timeframe") or "4h").lower()
+            if live_tf != sim_tf:
+                futures_sim.update_config({"timeframe": live_tf})
+        except Exception:
+            pass
+
+    def _load_bar_guard(self) -> None:
+        try:
+            with _conn() as c:
+                for r in c.execute(
+                    "SELECT symbol, last_bar_ts, last_trade_ts FROM futures_bar_guard WHERE engine='live'"
+                ).fetchall():
+                    sym = str(r["symbol"])
+                    if int(r["last_bar_ts"] or 0) > 0:
+                        self._last_signal_bar_ts[sym] = int(r["last_bar_ts"])
+                    if float(r["last_trade_ts"] or 0.0) > 0.0:
+                        self._last_trade_ts[sym] = float(r["last_trade_ts"])
+        except Exception:
+            pass
+
+    def _save_bar_guard(self, sym: str, bar_ts: int, trade_ts: float) -> None:
+        try:
+            with _conn() as c:
+                c.execute(
+                    """
+                    INSERT INTO futures_bar_guard (engine, symbol, last_bar_ts, last_trade_ts)
+                    VALUES ('live', ?, ?, ?)
+                    ON CONFLICT(engine, symbol) DO UPDATE SET
+                        last_bar_ts = CASE WHEN excluded.last_bar_ts > 0 THEN excluded.last_bar_ts ELSE futures_bar_guard.last_bar_ts END,
+                        last_trade_ts = MAX(futures_bar_guard.last_trade_ts, excluded.last_trade_ts)
+                    """,
+                    (sym, int(bar_ts or 0), float(trade_ts or 0.0)),
+                )
+        except Exception:
+            pass
 
     def _sync_time(self, force: bool = False) -> None:
         now = time.time()
@@ -205,7 +326,7 @@ class AuraFLiveEngine:
                 return False, f"Binance [{code}]: {msg}"
             return True, data
         except Exception as e:
-            return False, f"Futures API connection error: {e}"
+            return False, f"Lỗi kết nối Futures API: {e}"
 
     def _load_symbol_limits(self) -> None:
         now = time.time()
@@ -345,15 +466,33 @@ class AuraFLiveEngine:
             if not self.enable_futures_api:
                 return {
                     "ok": False,
-                    "error": "API Key does not have 'Enable Futures' permission! Go to Binance → API Management → Edit → check Enable Futures, then Sync Wallet.",
+                    "error": "API Key hiện tại CHƯA BẬT quyền 'Enable Futures' trên Binance! Hãy vào Binance → Quản lý API → Chỉnh sửa → tích ☑ Cho phép Futures (Enable Futures) rồi bấm Đồng bộ lại.",
                 }
             if (self.available_balance or 0.0) < 1.0:
                 return {
                     "ok": False,
-                    "error": f"Binance Futures wallet has ${(self.available_balance or 0.0):.2f} USDT. Transfer USDT to USDⓈ-M Futures wallet before enabling Live Auto.",
+                    "error": f"Ví Binance Futures hiện có ${(self.available_balance or 0.0):.2f} USDT. Hãy chuyển USDT sang ví USDⓈ-M Futures trên Binance trước khi bật tự đánh thật!",
                 }
             self.stop_reason = None
-            self.session_start_balance = float(self.wallet_balance or 0.0)
+            eq_now = float(self.wallet_balance or 0.0) + float(self.unrealized_pnl or 0.0)
+            cfg_now = self.get_config()
+            max_lp = float(cfg_now.get("max_loss_pct") or 30.0)
+            with _LOCK, _conn() as c:
+                row_p = c.execute("SELECT peak_equity, session_start_balance FROM futures_live_config WHERE id=1").fetchone()
+                cur_pk = float((row_p["peak_equity"] if row_p else 0.0) or 0.0)
+                cur_ss = float((row_p["session_start_balance"] if row_p else 0.0) or 0.0)
+                # Preserve existing SQLite peak_equity across VPS restarts; only reset peak on explicit restart AFTER a -30% breaker hit!
+                if cur_pk > 0.0 and eq_now <= cur_pk * (1.0 - max_lp / 100.0):
+                    new_pk = eq_now
+                    new_ss = eq_now
+                else:
+                    new_pk = max(cur_pk, eq_now)
+                    new_ss = cur_ss if cur_ss > 0.0 else eq_now
+                self.session_start_balance = new_ss
+                c.execute(
+                    "UPDATE futures_live_config SET peak_equity=?, session_start_balance=?, updated_ts=? WHERE id=1",
+                    (round(new_pk, 4), round(new_ss, 4), time.time()),
+                )
             self.auto_enabled = True
         else:
             self.auto_enabled = False
@@ -415,33 +554,22 @@ class AuraFLiveEngine:
         tp_pct = max(0.40, min(25.0, float(payload.get("tp_pct", cur["tp_pct"]))))
         trail_act = max(0.20, min(10.0, float(payload.get("trail_activate_pct", cur["trail_activate_pct"]))))
         trail_cb = max(0.10, min(5.0, float(payload.get("trail_callback_pct", cur["trail_callback_pct"]))))
-        btc_en = 1 if bool(payload.get("btc_enabled", cur.get("btc_enabled", 0))) else 0
-        eth_en = 1 if bool(payload.get("eth_enabled", cur.get("eth_enabled", 0))) else 0
-        bnb_en = 1 if bool(payload.get("bnb_enabled", cur.get("bnb_enabled", 1))) else 0
-        sol_en = 1 if bool(payload.get("sol_enabled", cur.get("sol_enabled", 1))) else 0
-        xrp_en = 1 if bool(payload.get("xrp_enabled", cur.get("xrp_enabled", 1))) else 0
-        doge_en = 1 if bool(payload.get("doge_enabled", cur.get("doge_enabled", 1))) else 0
-        ada_en = 1 if bool(payload.get("ada_enabled", cur.get("ada_enabled", 1))) else 0
-        near_en = 1 if bool(payload.get("near_enabled", cur.get("near_enabled", 1))) else 0
-        sui_en = 1 if bool(payload.get("sui_enabled", cur.get("sui_enabled", 1))) else 0
-        link_en = 1 if bool(payload.get("link_enabled", cur.get("link_enabled", 1))) else 0
-        avax_en = 1 if bool(payload.get("avax_enabled", cur.get("avax_enabled", 1))) else 0
-        uni_en = 1 if bool(payload.get("uni_enabled", cur.get("uni_enabled", 1))) else 0
-        ap_en = 1 if bool(payload.get("autopilot_enabled", cur.get("autopilot_enabled", 0))) else 0
+        coin_vals: dict[str, int] = {}
+        for sym, key in COIN_CFG_KEYS.items():
+            default_v = 1 if sym in DEFAULT_ON_V72 else 0
+            coin_vals[key] = 1 if bool(payload.get(key, cur.get(key, default_v))) else 0
+        ap_en = 1 if bool(payload.get("autopilot_enabled", cur.get("autopilot_enabled", 1))) else 0
+        set_cols = [
+            "target_equity_usd=?", "max_loss_pct=?", "margin_per_trade=?", "leverage=?", "timeframe=?",
+            "sl_pct=?", "tp_pct=?", "trail_activate_pct=?", "trail_callback_pct=?",
+            "autopilot_enabled=?", "updated_ts=?",
+        ] + [f"{k}=?" for k in coin_vals.keys()]
+        vals = [
+            target_eq, max_loss_pct, margin, lev, tf, sl_pct, tp_pct, trail_act, trail_cb, ap_en, time.time(),
+            *coin_vals.values(),
+        ]
         with _LOCK, _conn() as c:
-            c.execute(
-                """
-                UPDATE futures_live_config
-                SET target_equity_usd=?, max_loss_pct=?, margin_per_trade=?, leverage=?, timeframe=?,
-                    sl_pct=?, tp_pct=?, trail_activate_pct=?, trail_callback_pct=?,
-                    btc_enabled=?, eth_enabled=?, bnb_enabled=?,
-                    sol_enabled=?, xrp_enabled=?, doge_enabled=?, ada_enabled=?,
-                    near_enabled=?, sui_enabled=?, link_enabled=?, avax_enabled=?, uni_enabled=?,
-                    autopilot_enabled=?, updated_ts=?
-                WHERE id = 1
-                """,
-                (target_eq, max_loss_pct, margin, lev, tf, sl_pct, tp_pct, trail_act, trail_cb, btc_en, eth_en, bnb_en, sol_en, xrp_en, doge_en, ada_en, near_en, sui_en, link_en, avax_en, uni_en, ap_en, time.time()),
-            )
+            c.execute(f"UPDATE futures_live_config SET {', '.join(set_cols)} WHERE id = 1", vals)
         # Keep market scanner timeframe synced so Radar, Council & Live signals match the selected timeframe!
         if "timeframe" in payload:
             try:
@@ -450,50 +578,259 @@ class AuraFLiveEngine:
                 pass
         return {"ok": True, "state": self.get_state()}
 
+    def _place_sl_guaranteed(
+        self, sym: str, close_side: str, sl_px: float, tick: float
+    ) -> tuple[bool, str]:
+        """Place server-side STOP_MARKET with retry + Algo/Standard endpoint fallback."""
+        px_str = _fmt_num(sl_px, tick)
+        attempts = [
+            (
+                "/fapi/v1/algoOrder",
+                {
+                    "algoType": "CONDITIONAL",
+                    "symbol": sym,
+                    "side": close_side,
+                    "type": "STOP_MARKET",
+                    "triggerPrice": px_str,
+                    "closePosition": "true",
+                    "workingType": "MARK_PRICE",
+                },
+            ),
+            (
+                "/fapi/v1/algoOrder",
+                {
+                    "algoType": "CONDITIONAL",
+                    "symbol": sym,
+                    "side": close_side,
+                    "type": "STOP_MARKET",
+                    "triggerPrice": px_str,
+                    "closePosition": "true",
+                    "workingType": "MARK_PRICE",
+                },
+            ),
+            (
+                "/fapi/v1/order",
+                {
+                    "symbol": sym,
+                    "side": close_side,
+                    "type": "STOP_MARKET",
+                    "stopPrice": px_str,
+                    "closePosition": "true",
+                    "workingType": "MARK_PRICE",
+                },
+            ),
+        ]
+        last_err = ""
+        for idx, (path, params) in enumerate(attempts):
+            if idx > 0:
+                time.sleep(0.35)
+            ok, res = self._fapi_signed("POST", path, params)
+            if ok:
+                return True, ""
+            last_err = str(res)
+        return False, last_err
+
+    def _place_tp_and_trail(
+        self,
+        sym: str,
+        close_side: str,
+        qty_str: str,
+        tp_px: float,
+        act_px: float,
+        trail_cb: float,
+        tick: float,
+    ) -> list[str]:
+        """Place server-side TP & Trailing Stop with Algo -> Standard endpoint fallback."""
+        errs: list[str] = []
+        tp_str = _fmt_num(tp_px, tick)
+        ok_tp, res_tp = self._fapi_signed(
+            "POST",
+            "/fapi/v1/algoOrder",
+            {
+                "algoType": "CONDITIONAL",
+                "symbol": sym,
+                "side": close_side,
+                "type": "TAKE_PROFIT_MARKET",
+                "triggerPrice": tp_str,
+                "closePosition": "true",
+                "workingType": "MARK_PRICE",
+            },
+        )
+        if not ok_tp:
+            ok_tp2, res_tp2 = self._fapi_signed(
+                "POST",
+                "/fapi/v1/order",
+                {
+                    "symbol": sym,
+                    "side": close_side,
+                    "type": "TAKE_PROFIT_MARKET",
+                    "stopPrice": tp_str,
+                    "closePosition": "true",
+                    "workingType": "MARK_PRICE",
+                },
+            )
+            if not ok_tp2:
+                errs.append(f"TP: {res_tp} / {res_tp2}")
+
+        act_str = _fmt_num(act_px, tick)
+        ok_tr, res_tr = self._fapi_signed(
+            "POST",
+            "/fapi/v1/algoOrder",
+            {
+                "algoType": "CONDITIONAL",
+                "symbol": sym,
+                "side": close_side,
+                "type": "TRAILING_STOP_MARKET",
+                "quantity": qty_str,
+                "activatePrice": act_str,
+                "callbackRate": f"{trail_cb:.1f}",
+                "reduceOnly": "true",
+                "workingType": "MARK_PRICE",
+            },
+        )
+        if not ok_tr:
+            ok_tr2, res_tr2 = self._fapi_signed(
+                "POST",
+                "/fapi/v1/order",
+                {
+                    "symbol": sym,
+                    "side": close_side,
+                    "type": "TRAILING_STOP_MARKET",
+                    "quantity": qty_str,
+                    "activationPrice": act_str,
+                    "callbackRate": f"{trail_cb:.1f}",
+                    "reduceOnly": "true",
+                    "workingType": "MARK_PRICE",
+                },
+            )
+            if not ok_tr2:
+                errs.append(f"TRAIL: {res_tr} / {res_tr2}")
+        return errs
+
+    def _fetch_recent_realized_pnl(self, symbol: str, lookback_sec: int = 120) -> Optional[float]:
+        """Fetch exact per-symbol realized PnL from Binance Futures income ledger."""
+        start_ms = int((time.time() - lookback_sec) * 1000)
+        ok, data = self._fapi_signed(
+            "GET",
+            "/fapi/v1/income",
+            {"symbol": symbol, "incomeType": "REALIZED_PNL", "startTime": start_ms, "limit": 20},
+        )
+        if ok and isinstance(data, list) and data:
+            try:
+                return sum(float(item.get("income") or 0.0) for item in data)
+            except Exception:
+                return None
+        return None
+
     def step(self) -> None:
-        """Called every ~5s from dashboard loop. Only places live orders when auto_enabled == True!"""
+        """Called every ~6s from dashboard loop. Only places live orders when auto_enabled == True!"""
         if not self.connected or not self.auto_enabled or not self.enable_futures_api:
             return
         cfg = self.get_config()
+        live_tf = str(cfg.get("timeframe") or "4h").lower()
+        htf_lbl = "1D" if live_tf == "4h" else "4H"
+        # Ensure scanner timeframe stays locked to Live timeframe & has fresh snapshots
+        try:
+            sim_tf = str(futures_sim.get_config().get("timeframe") or "4h").lower()
+            if sim_tf != live_tf:
+                futures_sim.update_config({"timeframe": live_tf})
+            if (time.time() - futures_sim.last_poll_ts) >= 8.0 or not futures_sim.snapshots:
+                futures_sim.step(force_poll=True)
+        except Exception:
+            pass
+
         equity = float(self.wallet_balance or 0.0) + float(self.unrealized_pnl or 0.0)
+        # v7.2 Persistent High-Water Mark (Peak Equity) update in SQLite
+        prev_peak = float(cfg.get("peak_equity") or 0.0)
+        peak_eq = max(prev_peak, float(self.session_start_balance or 0.0), equity)
+        if peak_eq > prev_peak + 1e-6:
+            with _LOCK, _conn() as c:
+                c.execute("UPDATE futures_live_config SET peak_equity=?, updated_ts=? WHERE id=1", (round(peak_eq, 4), time.time()))
         target_eq = float(cfg.get("target_equity_usd") or 120.0)
         base_bal = float(self.session_start_balance or self.wallet_balance or 0.0)
-        floor_eq = base_bal * (1.0 - float(cfg.get("max_loss_pct") or 25.0) / 100.0)
+        # v7.2.1 Quant-Audited: Trailing Peak-DD circuit breaker persisted via SQLite peak_equity (immune to VPS restarts!)
+        floor_eq = peak_eq * (1.0 - float(cfg.get("max_loss_pct") or 30.0) / 100.0)
 
-        # 1. KPI Target & Max Drawdown Auto-Stop
+        # 1. KPI Target & Trailing Peak-DD Auto-Stop
         if base_bal > 0 and equity >= target_eq:
             self.auto_enabled = False
-            self.stop_reason = f"🎯 LIVE KPI TARGET REACHED ${target_eq:.2f} (Equity ${equity:.2f}) — CLOSED ALL & STOPPED!"
-            self.close_position_now(None, f"KPI target ${target_eq:.2f}")
+            self.stop_reason = f"🎯 LIVE KPI TARGET REACHED ${target_eq:.2f} (Tài sản ${equity:.2f}) — CLOSED ALL & STOPPED!"
+            self.close_position_now(None, f"Đạt KPI ${target_eq:.2f}")
+            tg_notifier.notify_alert("LIVE", "🎯 LIVE KPI TARGET REACHED", self.stop_reason)
             return
-        if base_bal > 0 and equity <= floor_eq:
+        if peak_eq > 0 and equity <= floor_eq:
             self.auto_enabled = False
-            self.stop_reason = f"🛑 MAX DRAWDOWN FLOOR HIT (${floor_eq:.2f}) — CLOSED ALL & CAPITAL LOCKED!"
-            self.close_position_now(None, "Max drawdown floor reached")
+            self.stop_reason = f"🛑 CHẠM CẦU CHÌ PEAK-DD -{float(cfg.get('max_loss_pct') or 30.0):.0f}% (${floor_eq:.2f} từ Peak ${peak_eq:.2f}) — CLOSED ALL & CAPITAL LOCKED!"
+            self.close_position_now(None, "Chạm cầu chì Peak-DD -30%")
+            tg_notifier.notify_alert("LIVE", "🛑 CHẠM CẦU CHÌ PEAK-DD -30%", self.stop_reason)
             return
 
-        # 1.5 Detect recently closed positions for Autopilot direction loss circuit breaker
+        # 1.4 Continuous Protection Watchdog: verify EVERY open position has an active server-side STOP_MARKET!
+        sl_pct = float(cfg.get("sl_pct") or 3.0)
+        for pos in list(self.open_positions):
+            psym = pos["symbol"]
+            has_sl = any(
+                o.get("symbol") == psym and "STOP" in str(o.get("type") or "").upper() and "PROFIT" not in str(o.get("type") or "").upper()
+                for o in self.open_algo_orders
+            )
+            if not has_sl:
+                lim = self.symbol_limits.get(psym) or {"tick_size": 0.01, "step_size": 0.01}
+                tick = float(lim["tick_size"])
+                entry = float(pos["entry_price"])
+                close_side = "SELL" if pos["side"] == "LONG" else "BUY"
+                sl_px = _round_tick(
+                    entry * (1.0 - sl_pct / 100.0) if pos["side"] == "LONG" else entry * (1.0 + sl_pct / 100.0),
+                    tick,
+                )
+                with _LOCK:
+                    ok_sl, sl_err = self._place_sl_guaranteed(psym, close_side, sl_px, tick)
+                if ok_sl:
+                    self._log_order(psym, f"WATCHDOG_SL_{pos['side']}", float(pos["qty"]), sl_px, None, "PROTECTED", "Watchdog tự bổ sung Stop-Loss bảo vệ")
+                    self.sync_account()
+                else:
+                    self.last_error = f"CRITICAL: Không đặt được SL bảo vệ cho {psym} ({sl_err}) — tự đóng vị thế an toàn!"
+                    self._log_order(psym, f"CRITICAL_ABORT_{pos['side']}", float(pos["qty"]), entry, None, "CRITICAL_ABORT", "Tự đóng khẩn cấp do thiếu SL", sl_err)
+                    self.close_position_now(psym, "Watchdog đóng khẩn cấp (không đặt được SL)")
+
+        # 1.5 Detect recently closed positions for Autopilot direction loss circuit breaker (exact per-symbol PnL!)
         cur_pos_map = {p["symbol"]: p["side"] for p in self.open_positions}
         if self._prev_wallet is not None and self.wallet_balance is not None:
             closed_syms = set(self._prev_positions.keys()) - set(cur_pos_map.keys())
             if closed_syms:
-                bal_delta = float(self.wallet_balance) - float(self._prev_wallet)
+                fallback_delta = float(self.wallet_balance) - float(self._prev_wallet)
                 for csym in closed_syms:
                     cside = self._prev_positions.get(csym, "")
+                    # Enforce 4H per-symbol cooldown after any live position closes (SL/TP/Trailing)
+                    close_now = time.time()
+                    self._last_trade_ts[csym] = close_now
+                    self._save_bar_guard(csym, self._last_signal_bar_ts.get(csym, 0), close_now)
                     if cside in ("LONG", "SHORT"):
-                        if bal_delta < -0.05:
+                        rpnl = self._fetch_recent_realized_pnl(csym)
+                        pnl_val = rpnl if rpnl is not None else fallback_delta
+                        tg_notifier.notify_close(
+                            "LIVE", csym, cside, 0.0, 0.0, float(pnl_val),
+                            "Đóng vị thế trên Binance Futures (SL/TP/Trailing)",
+                            equity=equity, peak=peak_eq,
+                        )
+                        if pnl_val < -0.05:
                             self.dir_loss_streak[cside] = self.dir_loss_streak.get(cside, 0) + 1
                             if self.dir_loss_streak[cside] >= 2:
-                                self.dir_pause_until[cside] = time.time() + 5400.0
+                                # v7.2 TRUE 8-hour (2 x 4H candles) direction loss circuit breaker!
+                                self.dir_pause_until[cside] = time.time() + DIR_PAUSE_SECONDS_V72
                                 self.dir_loss_streak[cside] = 0
-                        elif bal_delta > 0.05:
+                                tg_notifier.notify_alert(
+                                    "LIVE",
+                                    f"CẦU CHÌ 8H KHÓA CHIỀU {cside}",
+                                    f"2 lệnh thua liên tiếp chiều {cside} → tạm khóa riêng chiều {cside} trong 8 giờ.",
+                                )
+                        elif pnl_val > 0.05:
                             self.dir_loss_streak[cside] = 0
         self._prev_positions = cur_pos_map
         if self.wallet_balance is not None:
             self._prev_wallet = float(self.wallet_balance)
 
-        # 1.6 Autopilot Smart Early Exit: if 4H HTF AND 1H Trend BOTH flip against open position, exit early!
-        ap_on = int(cfg.get("autopilot_enabled", 0)) == 1
+        # 1.6 Autopilot Smart Early Exit: if HTF AND Main TF Trend BOTH flip against open position, exit early!
+        ap_on = int(cfg.get("autopilot_enabled", 1)) == 1
         now = time.time()
         if ap_on and self.open_positions:
             for pos in list(self.open_positions):
@@ -505,7 +842,7 @@ class AuraFLiveEngine:
                     continue
                 opp = "SHORT" if pos["side"] == "LONG" else "LONG"
                 if snap.get("htf_dir") == opp and snap.get("trend_dir") == opp:
-                    self.close_position_now(psym, f"🤖 Autopilot early exit (HTF + Main TF flipped to {opp})")
+                    self.close_position_now(psym, f"🤖 Autopilot xả sớm (Sóng {htf_lbl}+{live_tf.upper()} đảo sang {opp})")
 
         # 1.7 Clean up orphaned SL/TP/Trailing algo orders for symbols whose position already closed
         open_syms = {p["symbol"] for p in self.open_positions}
@@ -518,49 +855,72 @@ class AuraFLiveEngine:
             self.sync_account()
             open_syms = {p["symbol"] for p in self.open_positions}
 
-        # 2. Respect Max 3 Open Positions
-        if len(open_syms) >= 3:
+        # 2. v7.2 Adaptive Drawdown Brake & Fog Radar (5 slots / Cap 3 same-dir -> 3/2 -> 2/1)
+        tier_info = compute_v72_autopilot_tier(equity, peak_eq)
+        if ap_on:
+            tg_notifier.notify_tier_change(
+                "LIVE", int(tier_info["tier"]), str(tier_info["tier_label"]),
+                equity, peak_eq, float(tier_info["drawdown_pct"]),
+            )
+        if ap_on:
+            margin = float(tier_info["dynamic_margin_usd"])
+            max_open_trades = int(tier_info["max_open_trades"])
+            max_same_dir = int(tier_info["max_same_dir"])
+            min_body_ratio = float(tier_info["min_body_ratio"])
+        else:
+            margin = float(cfg.get("margin_per_trade") or 5.0)
+            max_open_trades = 3
+            max_same_dir = 3
+            min_body_ratio = 0.0
+
+        if len(open_syms) >= max_open_trades:
             return
 
-        enabled_map = {
-            "BTCUSDT": int(cfg.get("btc_enabled", 1)) == 1,
-            "ETHUSDT": int(cfg.get("eth_enabled", 1)) == 1,
-            "BNBUSDT": int(cfg.get("bnb_enabled", 1)) == 1,
-            "SOLUSDT": int(cfg.get("sol_enabled", 1)) == 1,
-            "XRPUSDT": int(cfg.get("xrp_enabled", 1)) == 1,
-            "DOGEUSDT": int(cfg.get("doge_enabled", 0)) == 1,
-            "ADAUSDT": int(cfg.get("ada_enabled", 0)) == 1,
-            "NEARUSDT": int(cfg.get("near_enabled", 1)) == 1,
-            "SUIUSDT": int(cfg.get("sui_enabled", 1)) == 1,
-            "LINKUSDT": int(cfg.get("link_enabled", 1)) == 1,
-            "AVAXUSDT": int(cfg.get("avax_enabled", 1)) == 1,
-            "UNIUSDT": int(cfg.get("uni_enabled", 1)) == 1,
+        dir_counts = {
+            "LONG": sum(1 for p in self.open_positions if p.get("side") == "LONG"),
+            "SHORT": sum(1 for p in self.open_positions if p.get("side") == "SHORT"),
         }
-        margin = max(2.0, round(equity * 0.15, 2)) if ap_on else float(cfg.get("margin_per_trade") or 4.0)
+        enabled_map = {
+            sym: int(cfg.get(key, 1 if sym in DEFAULT_ON_V72 else 0)) == 1
+            for sym, key in COIN_CFG_KEYS.items()
+        }
         lev = int(cfg.get("leverage") or 5)
-        sl_pct = float(cfg.get("sl_pct") or 1.5)
-        tp_pct = float(cfg.get("tp_pct") or 4.0)
-        trail_act = float(cfg.get("trail_activate_pct") or 1.2)
-        trail_cb = max(0.1, min(5.0, float(cfg.get("trail_callback_pct") or 0.6)))
+        tp_pct = float(cfg.get("tp_pct") or 10.0)
+        trail_act = float(cfg.get("trail_activate_pct") or 2.5)
+        trail_cb = max(0.1, min(5.0, float(cfg.get("trail_callback_pct") or 1.2)))
 
         ranked_syms = list(ASSETS)
         if ap_on:
             def _score_sym(s: str) -> float:
                 sn = futures_sim.snapshots.get(s) or {}
-                return float(sn.get("adx14") or 0.0) + abs(float(sn.get("taker_buy_pct") or 50.0) - 50.0) * 1.5 + abs(float(sn.get("delta_pct") or 0.0)) * 10.0
+                br = float(sn.get("body_ratio") or 0.5)
+                return (
+                    float(sn.get("adx14") or 0.0) * (0.5 + br)
+                    + abs(float(sn.get("taker_buy_pct") or 50.0) - 50.0) * 1.5
+                    + abs(float(sn.get("delta_pct") or 0.0)) * 8.0
+                )
             ranked_syms.sort(key=_score_sym, reverse=True)
 
         for sym in ranked_syms:
-            if len(open_syms) >= 3:
+            if len(open_syms) >= max_open_trades:
                 break
             if not enabled_map.get(sym) or sym in open_syms:
                 continue
-            if (now - self._last_trade_ts.get(sym, 0.0)) < 900.0:
+            if (now - self._last_trade_ts.get(sym, 0.0)) < SYMBOL_COOLDOWN_SECONDS_V72:
                 continue
             snap = futures_sim.snapshots.get(sym)
             if not snap or not snap.get("ok") or snap.get("signal_side") not in ("LONG", "SHORT"):
                 continue
+            # v7.2 Adaptive Fog Radar: block wicky stop-hunt bars during T1/T2 drawdown!
+            if min_body_ratio > 0.0 and float(snap.get("body_ratio") or 0.0) < min_body_ratio:
+                continue
+            # Closed-bar deduplication: never enter twice on the same closed candle!
+            bar_ts = int(snap.get("signal_bar_ts") or 0)
+            if bar_ts > 0 and self._last_signal_bar_ts.get(sym) == bar_ts:
+                continue
             side = str(snap["signal_side"])
+            if dir_counts.get(side, 0) >= max_same_dir:
+                continue
             if ap_on and now < self.dir_pause_until.get(side, 0.0):
                 continue
             lim = self.symbol_limits.get(sym)
@@ -580,9 +940,6 @@ class AuraFLiveEngine:
             order_side = "BUY" if side == "LONG" else "SELL"
             close_side = "SELL" if side == "LONG" else "BUY"
             tick = float(lim["tick_size"])
-            sl_px = _round_tick(px * (1.0 - sl_pct / 100.0) if side == "LONG" else px * (1.0 + sl_pct / 100.0), tick)
-            tp_px = _round_tick(px * (1.0 + tp_pct / 100.0) if side == "LONG" else px * (1.0 - tp_pct / 100.0), tick)
-            act_px = _round_tick(px * (1.0 + trail_act / 100.0) if side == "LONG" else px * (1.0 - trail_act / 100.0), tick)
             qty_str = _fmt_num(qty, float(lim["step_size"]))
 
             with _LOCK:
@@ -595,67 +952,50 @@ class AuraFLiveEngine:
                 )
                 if ok_o:
                     self._last_trade_ts[sym] = now
+                    if bar_ts > 0:
+                        self._last_signal_bar_ts[sym] = bar_ts
+                    self._save_bar_guard(sym, bar_ts, now)
                     open_syms.add(sym)
+                    dir_counts[side] = dir_counts.get(side, 0) + 1
                     oid = str((o_data or {}).get("orderId") or "")
                     avg_px = float((o_data or {}).get("avgPrice") or 0.0)
                     fill_px = avg_px if avg_px > 0 else px
                     sl_px = _round_tick(fill_px * (1.0 - sl_pct / 100.0) if side == "LONG" else fill_px * (1.0 + sl_pct / 100.0), tick)
                     tp_px = _round_tick(fill_px * (1.0 + tp_pct / 100.0) if side == "LONG" else fill_px * (1.0 - tp_pct / 100.0), tick)
                     act_px = _round_tick(fill_px * (1.0 + trail_act / 100.0) if side == "LONG" else fill_px * (1.0 - trail_act / 100.0), tick)
-                    self._log_order(sym, side, qty, fill_px, oid, "FILLED", str(snap.get("signal_reason") or "Aura F Live"))
-                    # Place SERVER-SIDE SL, TP & Trailing Stop via Binance Futures Algo Order API!
-                    algo_errs: list[str] = []
-                    ok_sl, res_sl = self._fapi_signed(
-                        "POST",
-                        "/fapi/v1/algoOrder",
-                        {
-                            "algoType": "CONDITIONAL",
-                            "symbol": sym,
-                            "side": close_side,
-                            "type": "STOP_MARKET",
-                            "triggerPrice": _fmt_num(sl_px, tick),
-                            "closePosition": "true",
-                            "workingType": "MARK_PRICE",
-                        },
-                    )
+                    reason_tag = str(snap.get("signal_reason") or "Aura F v7.2 Live").replace("v7.1", f"v7.2 T{tier_info['tier']}")
+                    self._log_order(sym, side, qty, fill_px, oid, "FILLED", reason_tag)
+
+                    # 1) GUARANTEED SERVER-SIDE STOP-LOSS (Retry + Fallback -> Emergency Close if STILL failed!)
+                    ok_sl, sl_err = self._place_sl_guaranteed(sym, close_side, sl_px, tick)
                     if not ok_sl:
-                        algo_errs.append(f"SL: {res_sl}")
-                    ok_tp, res_tp = self._fapi_signed(
-                        "POST",
-                        "/fapi/v1/algoOrder",
-                        {
-                            "algoType": "CONDITIONAL",
-                            "symbol": sym,
-                            "side": close_side,
-                            "type": "TAKE_PROFIT_MARKET",
-                            "triggerPrice": _fmt_num(tp_px, tick),
-                            "closePosition": "true",
-                            "workingType": "MARK_PRICE",
-                        },
-                    )
-                    if not ok_tp:
-                        algo_errs.append(f"TP: {res_tp}")
-                    ok_tr, res_tr = self._fapi_signed(
-                        "POST",
-                        "/fapi/v1/algoOrder",
-                        {
-                            "algoType": "CONDITIONAL",
-                            "symbol": sym,
-                            "side": close_side,
-                            "type": "TRAILING_STOP_MARKET",
-                            "quantity": qty_str,
-                            "activatePrice": _fmt_num(act_px, tick),
-                            "callbackRate": f"{trail_cb:.1f}",
-                            "reduceOnly": "true",
-                            "workingType": "MARK_PRICE",
-                        },
-                    )
-                    if not ok_tr:
-                        algo_errs.append(f"TRAIL: {res_tr}")
-                    if algo_errs:
-                        err_txt = " | ".join(algo_errs)
-                        self.last_error = f"Cảnh báo lệnh bảo vệ {sym}: {err_txt}"
-                        self._log_order(sym, f"PROTECT_{side}", qty, fill_px, oid, "WARN", "Lỗi đặt SL/TP/Trailing", err_txt)
+                        ok_em, em_res = self._fapi_signed(
+                            "POST",
+                            "/fapi/v1/order",
+                            {
+                                "symbol": sym,
+                                "side": close_side,
+                                "type": "MARKET",
+                                "quantity": qty_str,
+                                "reduceOnly": "true",
+                            },
+                        )
+                        open_syms.discard(sym)
+                        dir_counts[side] = max(0, dir_counts.get(side, 0) - 1)
+                        abort_msg = f"KHÔNG ĐẶT ĐƯỢC STOP-LOSS ({sl_err}) → ĐÃ ĐÓNG KHẨN CẤP (ok={ok_em})"
+                        self.last_error = f"CRITICAL {sym}: {abort_msg}"
+                        self._log_order(sym, f"CRITICAL_ABORT_{side}", qty, fill_px, oid, "CRITICAL_ABORT", abort_msg, str(em_res) if not ok_em else sl_err)
+                        tg_notifier.notify_alert("LIVE", f"CRITICAL_ABORT {sym}", abort_msg)
+                    else:
+                        tg_notifier.notify_open(
+                            "LIVE", sym, side, fill_px, margin, lev, sl_px, tp_px,
+                            str(tier_info["tier_label"]), reason_tag,
+                        )
+                        algo_errs = self._place_tp_and_trail(sym, close_side, qty_str, tp_px, act_px, trail_cb, tick)
+                        if algo_errs:
+                            err_txt = " | ".join(algo_errs)
+                            self.last_error = f"Cảnh báo TP/Trailing {sym} (SL đã khóa an toàn): {err_txt}"
+                            self._log_order(sym, f"PROTECT_{side}", qty, fill_px, oid, "WARN", "SL OK · Lỗi phụ TP/Trailing", err_txt)
                 else:
                     self.last_error = str(o_data)
                     self._log_order(sym, side, qty, px, None, "ERROR", str(snap.get("signal_reason") or ""), str(o_data))
@@ -669,7 +1009,13 @@ class AuraFLiveEngine:
 
     def get_state(self) -> dict[str, Any]:
         api_key, api_secret = _read_env_keys()
+        cfg = self.get_config()
+        eq = round(float(self.wallet_balance or 0.0) + float(self.unrealized_pnl or 0.0), 4) if self.wallet_balance is not None else 0.0
+        peak_eq = max(float(cfg.get("peak_equity") or 0.0), float(self.session_start_balance or 0.0), eq)
+        tier_info = compute_v72_autopilot_tier(eq, peak_eq)
+        floor_eq = round(peak_eq * (1.0 - float(cfg.get("max_loss_pct") or 30.0) / 100.0), 2)
         return {
+            "version": "7.2.1-quant-audited",
             "configured": bool(api_key and api_secret),
             "api_key_masked": _mask_key(api_key),
             "connected": self.connected,
@@ -683,14 +1029,16 @@ class AuraFLiveEngine:
             "wallet_balance": self.wallet_balance,
             "available_balance": self.available_balance,
             "unrealized_pnl": self.unrealized_pnl,
-            "equity": round(float(self.wallet_balance or 0.0) + float(self.unrealized_pnl or 0.0), 4) if self.wallet_balance is not None else None,
+            "equity": eq if self.wallet_balance is not None else None,
+            "peak_equity": round(peak_eq, 4) if self.wallet_balance is not None else None,
+            "floor_equity_usd": floor_eq if self.wallet_balance is not None else None,
             "open_positions": self.open_positions,
             "open_algo_orders": self.open_algo_orders,
             "symbol_limits": self.symbol_limits,
-            "config": self.get_config(),
+            "config": cfg,
             "autopilot_status": {
-                "enabled": int(self.get_config().get("autopilot_enabled", 0)) == 1,
-                "dynamic_margin_usd": max(2.0, round((float(self.wallet_balance or 0.0) + float(self.unrealized_pnl or 0.0)) * 0.15, 2)),
+                "enabled": int(cfg.get("autopilot_enabled", 1)) == 1,
+                **tier_info,
                 "paused_long_min": max(0, int((self.dir_pause_until.get("LONG", 0.0) - time.time()) / 60)),
                 "paused_short_min": max(0, int((self.dir_pause_until.get("SHORT", 0.0) - time.time()) / 60)),
             },

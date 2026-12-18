@@ -29,9 +29,9 @@ export function saveLang(lang: Lang): void {
 type Dict = Record<string, string>;
 
 const EN: Dict = {
-  brand: 'AURA F v7.1',
+  brand: 'AURA F v7.2.1',
   testBadge: 'TEST BUILD',
-  disclaimerTitle: '⚠️ EXPERIMENTAL TEST BUILD (v7.1):',
+  disclaimerTitle: '⚠️ EXPERIMENTAL TEST BUILD (v7.2.1):',
   disclaimerBody:
     'Backtest results are historical simulations still under live market verification. Do NOT over-trust Aura or risk capital you cannot afford to lose. Always test in Paper Mode first.',
   navPrediction: 'PREDICTION',
@@ -44,8 +44,8 @@ const EN: Dict = {
   fullScreenBtn: 'FULLSCREEN',
   connecting: 'Connecting...',
 
-  headerLiveTitle: 'AURA F v7.1 · BINANCE FUTURES (LIVE API)',
-  headerPaperTitle: 'AURA F v7.1 · FUTURES SIMULATOR (PAPER)',
+  headerLiveTitle: 'AURA F v7.2.1 · BINANCE FUTURES (LIVE API)',
+  headerPaperTitle: 'AURA F v7.2.1 · FUTURES SIMULATOR (PAPER)',
   btnPaperShort: 'PAPER',
   btnLiveShort: 'LIVE',
   apiFuturesOk: '✓ FUTURES API ENABLED',
@@ -67,13 +67,13 @@ const EN: Dict = {
   btnStartLive: '▶ START LIVE FUTURES',
   btnEmergencyStop: '🛑 EMERGENCY STOP & CLOSE ALL POSITIONS',
   confirmStartLive:
-    'CONFIRM ENABLING AURA F v7.1 LIVE BINANCE FUTURES?\nThis is an experimental test build trading REAL funds.',
+    'CONFIRM ENABLING AURA F v7.2.1 LIVE BINANCE FUTURES?\nThis is an experimental test build trading REAL funds.',
   confirmEmergency: 'CLOSE ALL open real Binance Futures positions immediately and EMERGENCY STOP?',
-  msgLiveStarted: '⚡ Aura F v7.1 Live Futures ENABLED!',
+  msgLiveStarted: '⚡ Aura F v7.2.1 Live Futures ENABLED!',
   msgLivePaused: '⏸ Live Futures paused.',
   msgEmergencyDone: '🛑 Emergency stop executed & all live positions closed!',
 
-  panelPaperCtrl: 'MAIN CONTROL · AURA F v7.1 PAPER FUTURES',
+  panelPaperCtrl: 'MAIN CONTROL · AURA F v7.2.1 PAPER FUTURES',
   btnPausePaper: '⏸ PAUSE PAPER FUTURES',
   btnStartPaper: '▶ START PAPER FUTURES',
   tfLabel: 'AURA F TIMEFRAME:',
@@ -88,7 +88,7 @@ const EN: Dict = {
 
   panelSettingsLive: 'ORDER SETTINGS · KPI · LEVERAGE (LIVE)',
   panelSettingsPaper: 'PAPER CAPITAL · KPI · LEVERAGE · TRAILING',
-  apTitle: '🤖 KPI AUTOPILOT MODE (v7.1 · 15%)',
+  apTitle: '🤖 KPI AUTOPILOT MODE (v7.2.1 · 3-TIER BRAKE)',
   apDesc: 'Dynamic 15% compounding · Top-score ranking · Early reversal exit · 2-loss circuit breaker',
   apOn: '✓ ACTIVE',
   apEnable: 'ENABLE AUTOPILOT',
@@ -120,10 +120,10 @@ const EN: Dict = {
   btnResetPaper: '✓ RESET PAPER',
   msgSavedLive: '✅ Saved Live Futures configuration!',
   msgSavedPaper: '✅ Saved Paper Futures configuration!',
-  msgPaperStarted: '⚡ Aura F v7.1 Paper Futures started!',
+  msgPaperStarted: '⚡ Aura F v7.2.1 Paper Futures started!',
   msgPaperPaused: '⏸ Paper Futures paused.',
 
-  panelRadar: 'AURA F v7.1 · 12-ASSET RADAR · CHECK TO TRADE · CLICK TO INSPECT CHART & COUNCIL',
+  panelRadar: 'AURA F v7.2.1 · 21-ASSET PURE-20 RADAR · CHECK TO TRADE · CLICK TO INSPECT CHART & COUNCIL',
   waitBadge: 'WAIT',
   scanning: 'Scanning...',
   okReal: '✓ Live OK',
@@ -131,7 +131,7 @@ const EN: Dict = {
   tfWord: 'TF',
 
   panelOpenLive: '💵 OPEN LIVE BINANCE POSITIONS',
-  openLiveWaiting: 'Aura F v7.1 Live is scanning closed HTF + ADX signals (server-side SL/TP/Trailing)...',
+  openLiveWaiting: 'Aura F v7.2.1 Live is scanning closed HTF + ADX signals (server-side SL/TP/Trailing)...',
   openLiveEmpty: 'No open Live Futures positions on Binance.',
   marginWord: 'Margin',
   notionalWord: 'Size',
@@ -142,7 +142,7 @@ const EN: Dict = {
   confirmCloseReal: 'Close real position immediately?',
 
   panelOpenPaper: 'OPEN PAPER FUTURES POSITIONS',
-  openPaperWaiting: 'Aura F v7.1 is scanning multi-timeframe EMA + ADX + CVD consensus...',
+  openPaperWaiting: 'Aura F v7.2.1 is scanning multi-timeframe EMA + ADX + CVD consensus...',
   openPaperStopped: 'Paused — Click "▶ START PAPER FUTURES" on the left panel to begin.',
   btnClosePaper: '✕ CLOSE',
 
@@ -180,7 +180,7 @@ const EN: Dict = {
   colEntryExit: 'ENTRY → EXIT',
   colPnl: 'PNL',
 
-  panelPaperStats: 'AURA F v7.1 PERFORMANCE (PAPER)',
+  panelPaperStats: 'AURA F v7.2.1 PERFORMANCE (PAPER)',
   statInitCap: 'INITIAL CAPITAL',
   statRealized: 'REALIZED PNL',
   statLocked: 'LOCKED MARGIN',
@@ -195,9 +195,9 @@ const EN: Dict = {
 
 const ZH: Dict = {
   ...EN,
-  brand: 'AURA F v7.1',
+  brand: 'AURA F v7.2.1',
   testBadge: '测试版',
-  disclaimerTitle: '⚠️ 实验性测试版本 (v7.1)：',
+  disclaimerTitle: '⚠️ 实验性测试版本 (v7.2.1)：',
   disclaimerBody:
     '回测数据为历史模拟，仍在实盘市场验证中。请勿过度信任 Aura，切勿投入无法承受亏损的资金。请务必先使用模拟盘测试。',
   navPrediction: '预测 (5M)',
@@ -210,8 +210,8 @@ const ZH: Dict = {
   fullScreenBtn: '全屏',
   connecting: '连接中...',
 
-  headerLiveTitle: 'AURA F v7.1 · 币安合约实盘 (LIVE API)',
-  headerPaperTitle: 'AURA F v7.1 · 合约模拟盘 (PAPER)',
+  headerLiveTitle: 'AURA F v7.2.1 · 币安合约实盘 (LIVE API)',
+  headerPaperTitle: 'AURA F v7.2.1 · 合约模拟盘 (PAPER)',
   btnPaperShort: '模拟盘',
   btnLiveShort: '实盘',
   apiFuturesOk: '✓ 已开启合约 API 权限',
@@ -232,13 +232,13 @@ const ZH: Dict = {
   btnPauseLive: '⏸ 暂停实盘自动交易',
   btnStartLive: '▶ 开启实盘自动交易',
   btnEmergencyStop: '🛑 紧急停止并平掉所有实盘仓位',
-  confirmStartLive: '确认开启 AURA F v7.1 币安合约实盘？\n当前为实验性测试版本，将使用真实资金交易。',
+  confirmStartLive: '确认开启 AURA F v7.2.1 币安合约实盘？\n当前为实验性测试版本，将使用真实资金交易。',
   confirmEmergency: '立即市价平掉所有币安实盘仓位并紧急停止？',
-  msgLiveStarted: '⚡ 已开启 Aura F v7.1 实盘自动交易！',
+  msgLiveStarted: '⚡ 已开启 Aura F v7.2.1 实盘自动交易！',
   msgLivePaused: '⏸ 已暂停实盘交易。',
   msgEmergencyDone: '🛑 已执行紧急停止并清空所有实盘仓位！',
 
-  panelPaperCtrl: '主控面板 · AURA F v7.1 模拟合约',
+  panelPaperCtrl: '主控面板 · AURA F v7.2.1 模拟合约',
   btnPausePaper: '⏸ 暂停模拟自动交易',
   btnStartPaper: '▶ 启动模拟自动交易',
   tfLabel: 'AURA F 周期:',
@@ -253,7 +253,7 @@ const ZH: Dict = {
 
   panelSettingsLive: '下单参数 · KPI · 杠杆 (实盘)',
   panelSettingsPaper: '模拟资金 · KPI · 杠杆 · 追踪止损',
-  apTitle: '🤖 KPI 自动托管模式 (AUTOPILOT v7.1 · 15%)',
+  apTitle: '🤖 KPI 自动托管模式 (AUTOPILOT v7.2.1 · 3-TIER BRAKE)',
   apDesc: '15% 动态复利 · 最高分选币 · 反转提前止盈 · 连亏熔断保护',
   apOn: '✓ 运行中',
   apEnable: '开启托管',
@@ -285,10 +285,10 @@ const ZH: Dict = {
   btnResetPaper: '✓ 重置模拟盘',
   msgSavedLive: '✅ 已保存实盘配置！',
   msgSavedPaper: '✅ 已保存模拟盘配置！',
-  msgPaperStarted: '⚡ 已启动 Aura F v7.1 模拟盘！',
+  msgPaperStarted: '⚡ 已启动 Aura F v7.2.1 模拟盘！',
   msgPaperPaused: '⏸ 已暂停模拟盘。',
 
-  panelRadar: 'AURA F v7.1 · 12 币种雷达 · 勾选交易 · 点击查看图表与信号委员会',
+  panelRadar: 'AURA F v7.2.1 · 21 币种 PURE-20 雷达 · 勾选交易 · 点击查看图表与信号委员会',
   waitBadge: '观望',
   scanning: '扫描中...',
   okReal: '✓ 可实盘',
@@ -296,7 +296,7 @@ const ZH: Dict = {
   tfWord: '周期',
 
   panelOpenLive: '💵 当前实盘持仓',
-  openLiveWaiting: 'Aura F v7.1 实盘正在扫描高周期趋势与 ADX 信号...',
+  openLiveWaiting: 'Aura F v7.2.1 实盘正在扫描高周期趋势与 ADX 信号...',
   openLiveEmpty: '当前无币安合约实盘持仓。',
   marginWord: '保证金',
   notionalWord: '仓位',
@@ -307,7 +307,7 @@ const ZH: Dict = {
   confirmCloseReal: '确认立即平掉该实盘仓位？',
 
   panelOpenPaper: '当前模拟持仓',
-  openPaperWaiting: 'Aura F v7.1 正在扫描 EMA + ADX + CVD 共识信号...',
+  openPaperWaiting: 'Aura F v7.2.1 正在扫描 EMA + ADX + CVD 共识信号...',
   openPaperStopped: '未启动 — 请点击左侧「▶ 启动模拟自动交易」。',
   btnClosePaper: '✕ 平仓',
 
@@ -345,7 +345,7 @@ const ZH: Dict = {
   colEntryExit: '开仓 → 平仓',
   colPnl: '盈亏',
 
-  panelPaperStats: 'AURA F v7.1 模拟绩效统计',
+  panelPaperStats: 'AURA F v7.2.1 模拟绩效统计',
   statInitCap: '初始资金',
   statRealized: '已实现盈亏',
   statLocked: '占用保证金',
@@ -360,9 +360,9 @@ const ZH: Dict = {
 
 const VI: Dict = {
   ...EN,
-  brand: 'AURA F v7.1',
+  brand: 'AURA F v7.2.1',
   testBadge: 'BẢN TEST',
-  disclaimerTitle: '⚠️ PHIÊN BẢN THỬ NGHIỆM (v7.1):',
+  disclaimerTitle: '⚠️ PHIÊN BẢN THỬ NGHIỆM (v7.2.1):',
   disclaimerBody:
     'Dữ liệu backtest chỉ là mô phỏng quá khứ và vẫn đang được kiểm chứng thực chiến. Đừng quá tự tin vào Aura và không dùng số tiền bạn không thể chấp nhận mất. Hãy luôn chạy thử Giả lập trước.',
   navPrediction: 'DỰ ĐOÁN',
@@ -375,8 +375,8 @@ const VI: Dict = {
   fullScreenBtn: 'TOÀN MÀN HÌNH',
   connecting: 'Đang kết nối...',
 
-  headerLiveTitle: 'AURA F v7.1 · BINANCE FUTURES THẬT (LIVE API)',
-  headerPaperTitle: 'AURA F v7.1 · FUTURES GIẢ LẬP (PAPER)',
+  headerLiveTitle: 'AURA F v7.2.1 · BINANCE FUTURES THẬT (LIVE API)',
+  headerPaperTitle: 'AURA F v7.2.1 · FUTURES GIẢ LẬP (PAPER)',
   btnPaperShort: 'GIẢ LẬP',
   btnLiveShort: 'FUTURES THẬT',
   apiFuturesOk: '✓ API ĐÃ BẬT QUYỀN FUTURES',
@@ -397,13 +397,13 @@ const VI: Dict = {
   btnPauseLive: '⏸ TẠM DỪNG FUTURES THẬT',
   btnStartLive: '▶ BẬT TỰ ĐÁNH FUTURES THẬT',
   btnEmergencyStop: '🛑 DỪNG KHẨN CẤP & ĐÓNG HẾT VỊ THẾ THẬT',
-  confirmStartLive: 'XÁC NHẬN BẬT AURA F v7.1 ĐÁNH TIỀN THẬT?\nĐây là bản test đang kiểm chứng thực chiến.',
+  confirmStartLive: 'XÁC NHẬN BẬT AURA F v7.2.1 ĐÁNH TIỀN THẬT?\nĐây là bản test đang kiểm chứng thực chiến.',
   confirmEmergency: 'ĐÓNG NGAY mọi vị thế Binance Futures THẬT đang mở và DỪNG KHẨN CẤP?',
-  msgLiveStarted: '⚡ ĐÃ BẬT AURA F v7.1 ĐÁNH FUTURES THẬT!',
+  msgLiveStarted: '⚡ ĐÃ BẬT AURA F v7.2.1 ĐÁNH FUTURES THẬT!',
   msgLivePaused: '⏸ Đã tạm dừng Futures thật.',
   msgEmergencyDone: '🛑 Đã dừng khẩn cấp & đóng sạch vị thế Futures thật!',
 
-  panelPaperCtrl: 'ĐIỀU KHIỂN CHÍNH · AURA F v7.1 GIẢ LẬP',
+  panelPaperCtrl: 'ĐIỀU KHIỂN CHÍNH · AURA F v7.2.1 GIẢ LẬP',
   btnPausePaper: '⏸ TẠM DỪNG GIẢ LẬP',
   btnStartPaper: '▶ BẮT ĐẦU TỰ DÒ & ĐÁNH',
   tfLabel: 'KHUNG NẾN AURA F:',
@@ -418,7 +418,7 @@ const VI: Dict = {
 
   panelSettingsLive: 'THIẾT LẬP LỆNH · KPI · ĐÒN BẨY (THẬT)',
   panelSettingsPaper: 'THIẾT LẬP VỐN GIẢ LẬP · KPI · ĐÒN BẨY · TRAILING',
-  apTitle: '🤖 CHẾ ĐỘ ỦY THÁC KPI (AUTOPILOT v7.1 · 15%)',
+  apTitle: '🤖 CHẾ ĐỘ ỦY THÁC KPI (AUTOPILOT v7.2.1 · 3-TIER BRAKE)',
   apDesc: 'Tự lãi kép 15%/lệnh · Chọn kèo điểm cao nhất · Tự xả khi đảo chiều · Khóa chiều thua chùm',
   apOn: '✓ ĐANG BẬT',
   apEnable: 'BẬT AUTOPILOT',
@@ -450,10 +450,10 @@ const VI: Dict = {
   btnResetPaper: '✓ ĐẶT VỐN ẢO',
   msgSavedLive: '✅ Đã lưu cấu hình Futures thật!',
   msgSavedPaper: '✅ Đã lưu cấu hình Giả lập!',
-  msgPaperStarted: '⚡ Đã bật Aura F v7.1 Giả lập!',
+  msgPaperStarted: '⚡ Đã bật Aura F v7.2.1 Giả lập!',
   msgPaperPaused: '⏸ Đã tạm dừng Giả lập.',
 
-  panelRadar: 'RADAR 12 SẢN PHẨM AURA F v7.1 · TÍCH CHỌN ĐỂ ĐÁNH · BẤM VÀO ĐỒNG ĐỂ XEM BIỂU ĐỒ',
+  panelRadar: 'RADAR 21 SẢN PHẨM PURE-20 AURA F v7.2.1 · TÍCH CHỌN ĐỂ ĐÁNH · BẤM VÀO ĐỒNG ĐỂ XEM BIỂU ĐỒ',
   waitBadge: 'CHỜ',
   scanning: 'Đang quét...',
   okReal: '✓ Đủ thật',
@@ -461,7 +461,7 @@ const VI: Dict = {
   tfWord: 'KHUNG',
 
   panelOpenLive: '💵 VỊ THẾ BINANCE FUTURES THẬT ĐANG MỞ',
-  openLiveWaiting: 'Aura F v7.1 Live đang canh sóng đa khung + ADX (SL/TP cứng trên Binance)...',
+  openLiveWaiting: 'Aura F v7.2.1 Live đang canh sóng đa khung + ADX (SL/TP cứng trên Binance)...',
   openLiveEmpty: 'Chưa có vị thế Futures thật nào đang mở trên Binance.',
   marginWord: 'Ký quỹ',
   notionalWord: 'Vị thế',
@@ -472,7 +472,7 @@ const VI: Dict = {
   confirmCloseReal: 'Đóng ngay vị thế THẬT này?',
 
   panelOpenPaper: 'VỊ THẾ FUTURES GIẢ LẬP ĐANG MỞ',
-  openPaperWaiting: 'Aura F v7.1 đang tự dò tín hiệu đồng thuận EMA + ADX + CVD...',
+  openPaperWaiting: 'Aura F v7.2.1 đang tự dò tín hiệu đồng thuận EMA + ADX + CVD...',
   openPaperStopped: 'Chưa bật chạy — Bấm nút xanh ở cột bên trái để bắt đầu!',
   btnClosePaper: '✕ ĐÓNG',
 
@@ -525,9 +525,9 @@ const VI: Dict = {
 
 const RU: Dict = {
   ...EN,
-  brand: 'AURA F v7.1',
+  brand: 'AURA F v7.2.1',
   testBadge: 'ТЕСТ-СБОРКА',
-  disclaimerTitle: '⚠️ ЭКСПЕРИМЕНТАЛЬНАЯ ТЕСТ-ВЕРСИЯ (v7.1):',
+  disclaimerTitle: '⚠️ ЭКСПЕРИМЕНТАЛЬНАЯ ТЕСТ-ВЕРСИЯ (v7.2.1):',
   disclaimerBody:
     'Данные бэктеста — это историческая симуляция, которая всё ещё проверяется на реальном рынке. Не доверяйте Aura вслепую и не рискуйте средствами, которые не готовы потерять.',
   navPrediction: 'ПРОГНОЗ',
@@ -540,8 +540,8 @@ const RU: Dict = {
   fullScreenBtn: 'ВО ВЕСЬ ЭКРАН',
   connecting: 'Подключение...',
 
-  headerLiveTitle: 'AURA F v7.1 · BINANCE FUTURES (РЕАЛ API)',
-  headerPaperTitle: 'AURA F v7.1 · СИМУЛЯТОР ФЬЮЧЕРСОВ (ДЕМО)',
+  headerLiveTitle: 'AURA F v7.2.1 · BINANCE FUTURES (РЕАЛ API)',
+  headerPaperTitle: 'AURA F v7.2.1 · СИМУЛЯТОР ФЬЮЧЕРСОВ (ДЕМО)',
   btnPaperShort: 'ДЕМО',
   btnLiveShort: 'РЕАЛ',
   apiFuturesOk: '✓ ПРАВА FUTURES ВКЛЮЧЕНЫ',
@@ -562,13 +562,13 @@ const RU: Dict = {
   btnPauseLive: '⏸ ПАУЗА РЕАЛ-ТОРГОВЛИ',
   btnStartLive: '▶ ЗАПУСТИТЬ РЕАЛ-ТОРГОВЛЮ',
   btnEmergencyStop: '🛑 ЭКСТРЕННЫЙ СТОП И ЗАКРЫТЬ ВСЁ',
-  confirmStartLive: 'ПОДТВЕРДИТЕ ЗАПУСК AURA F v7.1 НА РЕАЛЬНОМ СЧЁТЕ?\nЭто тестовая сборка с реальными деньгами.',
+  confirmStartLive: 'ПОДТВЕРДИТЕ ЗАПУСК AURA F v7.2.1 НА РЕАЛЬНОМ СЧЁТЕ?\nЭто тестовая сборка с реальными деньгами.',
   confirmEmergency: 'Немедленно закрыть ВСЕ открытые позиции на Binance Futures и остановить бота?',
-  msgLiveStarted: '⚡ Aura F v7.1 Реал-торговля ВКЛЮЧЕНА!',
+  msgLiveStarted: '⚡ Aura F v7.2.1 Реал-торговля ВКЛЮЧЕНА!',
   msgLivePaused: '⏸ Реал-торговля приостановлена.',
   msgEmergencyDone: '🛑 Экстренный стоп выполнен, все позиции закрыты!',
 
-  panelPaperCtrl: 'УПРАВЛЕНИЕ · AURA F v7.1 ДЕМО',
+  panelPaperCtrl: 'УПРАВЛЕНИЕ · AURA F v7.2.1 ДЕМО',
   btnPausePaper: '⏸ ПАУЗА ДЕМО',
   btnStartPaper: '▶ ЗАПУСТИТЬ ДЕМО',
   tfLabel: 'ТАЙМФРЕЙМ:',
@@ -583,7 +583,7 @@ const RU: Dict = {
 
   panelSettingsLive: 'ПАРАМЕТРЫ ОРДЕРОВ · KPI · ПЛЕЧО (РЕАЛ)',
   panelSettingsPaper: 'ДЕМО КАПИТАЛ · KPI · ПЛЕЧО · ТРЕЙЛИНГ',
-  apTitle: '🤖 РЕЖИМ AUTOPILOT KPI (v7.1 · 15%)',
+  apTitle: '🤖 РЕЖИМ AUTOPILOT KPI (v7.2.1 · 3-TIER BRAKE)',
   apDesc: 'Реинвест 15% · Отбор лучших сигналов · Выход при развороте · Пауза после 2 убытков',
   apOn: '✓ АКТИВЕН',
   apEnable: 'ВКЛЮЧИТЬ AUTOPILOT',
@@ -615,10 +615,10 @@ const RU: Dict = {
   btnResetPaper: '✓ СБРОС ДЕМО',
   msgSavedLive: '✅ Настройки реал-счёта сохранены!',
   msgSavedPaper: '✅ Настройки демо сохранены!',
-  msgPaperStarted: '⚡ Демо-торговля Aura F v7.1 запущена!',
+  msgPaperStarted: '⚡ Демо-торговля Aura F v7.2.1 запущена!',
   msgPaperPaused: '⏸ Демо-торговля приостановлена.',
 
-  panelRadar: 'РАДАР 12 МОНЕТ AURA F v7.1 · ОТМЕТЬТЕ ДЛЯ ТОРГОВЛИ · КЛИК ДЛЯ ГРАФИКА',
+  panelRadar: 'РАДАР 21 МОНЕТЫ PURE-20 AURA F v7.2.1 · ОТМЕТЬТЕ ДЛЯ ТОРГОВЛИ · КЛИК ДЛЯ ГРАФИКА',
   waitBadge: 'ЖДЁМ',
   scanning: 'Сканирование...',
   okReal: '✓ Реал ОК',
@@ -626,7 +626,7 @@ const RU: Dict = {
   tfWord: 'ТФ',
 
   panelOpenLive: '💵 ОТКРЫТЫЕ РЕАЛ-ПОЗИЦИИ BINANCE',
-  openLiveWaiting: 'Aura F v7.1 сканирует тренд старшего ТФ и ADX (SL/TP на бирже)...',
+  openLiveWaiting: 'Aura F v7.2.1 сканирует тренд старшего ТФ и ADX (SL/TP на бирже)...',
   openLiveEmpty: 'Нет открытых реальных позиций на Binance.',
   marginWord: 'Маржа',
   notionalWord: 'Объём',
@@ -637,7 +637,7 @@ const RU: Dict = {
   confirmCloseReal: 'Закрыть реальную позицию немедленно?',
 
   panelOpenPaper: 'ОТКРЫТЫЕ ДЕМО-ПОЗИЦИИ',
-  openPaperWaiting: 'Aura F v7.1 ищет консенсус EMA + ADX + CVD...',
+  openPaperWaiting: 'Aura F v7.2.1 ищет консенсус EMA + ADX + CVD...',
   openPaperStopped: 'На паузе — нажмите «▶ ЗАПУСТИТЬ ДЕМО» слева.',
   btnClosePaper: '✕ ЗАКРЫТЬ',
 
@@ -675,7 +675,7 @@ const RU: Dict = {
   colEntryExit: 'ВХОД → ВЫХОД',
   colPnl: 'PNL',
 
-  panelPaperStats: 'СТАТИСТИКА AURA F v7.1 (ДЕМО)',
+  panelPaperStats: 'СТАТИСТИКА AURA F v7.2.1 (ДЕМО)',
   statInitCap: 'НАЧАЛЬНЫЙ КАПИТАЛ',
   statRealized: 'РЕАЛИЗ. PNL',
   statLocked: 'В МАРЖЕ',
@@ -690,9 +690,9 @@ const RU: Dict = {
 
 const KO: Dict = {
   ...EN,
-  brand: 'AURA F v7.1',
+  brand: 'AURA F v7.2.1',
   testBadge: '테스트 빌드',
-  disclaimerTitle: '⚠️ 실험용 테스트 버전 (v7.1):',
+  disclaimerTitle: '⚠️ 실험용 테스트 버전 (v7.2.1):',
   disclaimerBody:
     '백테스트 데이터는 과거 시뮬레이션이며 실전 시장 검증이 진행 중입니다. Aura를 과신하지 말고 감당할 수 없는 자금으로 거래하지 마세요. 반드시 모의투자로 먼저 테스트하세요.',
   navPrediction: '예측 (5M)',
@@ -705,8 +705,8 @@ const KO: Dict = {
   fullScreenBtn: '전체화면',
   connecting: '연결 중...',
 
-  headerLiveTitle: 'AURA F v7.1 · 바이낸스 실전 선물 (LIVE API)',
-  headerPaperTitle: 'AURA F v7.1 · 선물 시뮬레이터 (모의)',
+  headerLiveTitle: 'AURA F v7.2.1 · 바이낸스 실전 선물 (LIVE API)',
+  headerPaperTitle: 'AURA F v7.2.1 · 선물 시뮬레이터 (모의)',
   btnPaperShort: '모의투자',
   btnLiveShort: '실전선물',
   apiFuturesOk: '✓ 선물 API 권한 활성화됨',
@@ -727,13 +727,13 @@ const KO: Dict = {
   btnPauseLive: '⏸ 실전 자동매매 일시정지',
   btnStartLive: '▶ 실전 자동매매 시작',
   btnEmergencyStop: '🛑 긴급 정지 및 모든 포지션 청산',
-  confirmStartLive: 'AURA F v7.1 바이낸스 실전 선물 거래를 시작할까요?\n실제 자금이 투입되는 테스트 버전입니다.',
+  confirmStartLive: 'AURA F v7.2.1 바이낸스 실전 선물 거래를 시작할까요?\n실제 자금이 투입되는 테스트 버전입니다.',
   confirmEmergency: '열려 있는 모든 실전 포지션을 즉시 시장가로 청산하고 긴급 정지할까요?',
-  msgLiveStarted: '⚡ Aura F v7.1 실전 선물이 시작되었습니다!',
+  msgLiveStarted: '⚡ Aura F v7.2.1 실전 선물이 시작되었습니다!',
   msgLivePaused: '⏸ 실전 선물이 일시정지되었습니다.',
   msgEmergencyDone: '🛑 긴급 정지 완료 및 모든 실전 포지션 청산됨!',
 
-  panelPaperCtrl: '메인 제어 · AURA F v7.1 모의 선물',
+  panelPaperCtrl: '메인 제어 · AURA F v7.2.1 모의 선물',
   btnPausePaper: '⏸ 모의 자동매매 일시정지',
   btnStartPaper: '▶ 모의 자동매매 시작',
   tfLabel: '타임프레임:',
@@ -748,7 +748,7 @@ const KO: Dict = {
 
   panelSettingsLive: '주문 설정 · KPI · 레버리지 (실전)',
   panelSettingsPaper: '모의자본 · KPI · 레버리지 · 트레일링',
-  apTitle: '🤖 KPI 오토파일럿 모드 (v7.1 · 15%)',
+  apTitle: '🤖 KPI 오토파일럿 모드 (v7.2.1 · 3-TIER BRAKE)',
   apDesc: '15% 동적 복리 · 최고점수 코인 선별 · 반전 조기청산 · 2연패 서킷브레이커',
   apOn: '✓ 실행 중',
   apEnable: '오토파일럿 켜기',
@@ -780,10 +780,10 @@ const KO: Dict = {
   btnResetPaper: '✓ 모의 초기화',
   msgSavedLive: '✅ 실전 선물 설정이 저장되었습니다!',
   msgSavedPaper: '✅ 모의 설정이 저장되었습니다!',
-  msgPaperStarted: '⚡ Aura F v7.1 모의 선물이 시작되었습니다!',
+  msgPaperStarted: '⚡ Aura F v7.2.1 모의 선물이 시작되었습니다!',
   msgPaperPaused: '⏸ 모의 선물이 일시정지되었습니다.',
 
-  panelRadar: 'AURA F v7.1 · 12개 코인 레이더 · 거래 체크 · 클릭하여 차트 및 위원회 보기',
+  panelRadar: 'AURA F v7.2.1 · 21개 PURE-20 코인 레이더 · 거래 체크 · 클릭하여 차트 및 위원회 보기',
   waitBadge: '대기',
   scanning: '스캔 중...',
   okReal: '✓ 실전 가능',
@@ -791,7 +791,7 @@ const KO: Dict = {
   tfWord: '봉',
 
   panelOpenLive: '💵 보유 중인 바이낸스 실전 포지션',
-  openLiveWaiting: 'Aura F v7.1 실전이 상위 추세 및 ADX 신호를 탐색 중입니다...',
+  openLiveWaiting: 'Aura F v7.2.1 실전이 상위 추세 및 ADX 신호를 탐색 중입니다...',
   openLiveEmpty: '보유 중인 실전 포지션이 없습니다.',
   marginWord: '증거금',
   notionalWord: '규모',
@@ -802,7 +802,7 @@ const KO: Dict = {
   confirmCloseReal: '이 실전 포지션을 즉시 청산할까요?',
 
   panelOpenPaper: '보유 중인 모의 포지션',
-  openPaperWaiting: 'Aura F v7.1이 EMA + ADX + CVD 합의 신호를 스캔 중입니다...',
+  openPaperWaiting: 'Aura F v7.2.1이 EMA + ADX + CVD 합의 신호를 스캔 중입니다...',
   openPaperStopped: '정지됨 — 왼쪽의 "▶ 모의 자동매매 시작" 버튼을 눌러 시작하세요.',
   btnClosePaper: '✕ 청산',
 
@@ -840,7 +840,7 @@ const KO: Dict = {
   colEntryExit: '진입 → 청산',
   colPnl: '손익',
 
-  panelPaperStats: 'AURA F v7.1 모의 성과 통계',
+  panelPaperStats: 'AURA F v7.2.1 모의 성과 통계',
   statInitCap: '초기 자본',
   statRealized: '실현 손익',
   statLocked: '사용 중 증거금',
