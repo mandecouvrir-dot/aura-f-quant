@@ -30,7 +30,9 @@ jobs:
           python -m py_compile bot/futures_sim.py bot/futures_live.py bot/telegram_notify.py server/dashboard.py scripts/shadow_reconcile.py benchmarks/run_8y_stress_gauntlet.py
 
       - name: Run pytest suite
-        run: pytest -v
+        env:
+          PYTHONPATH: .
+        run: python -m pytest -v
 
   frontend-build:
     name: React / TypeScript Build Check
