@@ -135,6 +135,15 @@ Aura F is shared openly for research and testing. If you find this project helpf
 
 ---
 
+## 📬 Contact & Community
+
+Have questions, feedback, live test observations, or want to collaborate on future Aura F releases?
+
+- **Telegram:** [@milkstudio789](https://t.me/milkstudio789)
+- **GitHub Issues:** [Open an issue / feedback](https://github.com/mandecouvrir-dot/aura-f-quant/issues)
+
+---
+
 ## 📜 License
 
 Released under the [MIT License](LICENSE). Provided **"AS IS"**, without warranty of any kind.
