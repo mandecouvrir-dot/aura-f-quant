@@ -1,14 +1,18 @@
-# Aura F v7.2.1 (Quant-Audited) — Adaptive Fog-Radar Quantitative Futures Terminal
+# Aura F v7.2.1 — Adaptive Fog-Radar Quantitative Futures Terminal
 
-> **⚠️ IMPORTANT NOTICE — EXPERIMENTAL TEST VERSION (v7.2.1)**
+[![Aura F CI](https://github.com/mandecouvrir-dot/aura-f-quant/actions/workflows/ci.yml/badge.svg)](https://github.com/mandecouvrir-dot/aura-f-quant/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-amber.svg)](LICENSE)
+[![Status: Experimental Test Build](https://img.shields.io/badge/Status-Experimental%20Test%20Build-orange.svg)](DISCLAIMER.md)
+
+> **⚠️ IMPORTANT NOTICE — EXPERIMENTAL TEST VERSION (v7.2.1) & OPEN SELF-AUDIT**
 >
 > **Aura F v7.2.1 is an experimental quantitative research & testing release.**
-> All backtest figures reported in this repository are **historical simulations** and are **still under ongoing live market verification**.
+> It has **NOT** undergone a paid third-party financial or security audit — instead, we publish our **CI pipeline, unit tests (`tests/`), architecture/latency docs (`docs/ARCHITECTURE.md`), and reproducible raw-data benchmarks (`benchmarks/`)** so anyone can inspect and verify every claim independently.
 >
 > - **Do NOT over-trust Aura** or treat historical backtests as guaranteed future profits.
 > - **Always start in Paper Trading Mode** before considering any live capital.
 > - **Never trade with money you cannot afford to lose.** Leveraged futures trading carries a high risk of rapid capital loss.
-> - Read the full [DISCLAIMER.md](DISCLAIMER.md) before running this software.
+> - Read [DISCLAIMER.md](DISCLAIMER.md) and [SECURITY.md](SECURITY.md) before running this software.
 
 ---
 
@@ -66,6 +70,11 @@ Upgraded from `v7.1` through an institutional quant audit targeting live executi
 - **`v7.2.1` (`Pure-20` + 3-Tier Brake + Fog Radar):** **`$73,980`** (**`x14.8`**, **`+71.4%/yr`**, **`MaxDD -25.2%`** — **nearly 3× higher return with LOWER drawdown!**)
 
 - Full yearly breakdowns, tier activation logs, liquidity caveats, and **rejected strategies** (`Aura K`, `S1/S2/S3`) are documented transparently in [docs/BACKTEST_REPORT.md](docs/BACKTEST_REPORT.md).
+- **Verify it yourself from raw Binance data (zero API key needed):**
+  ```bash
+  python benchmarks/run_8y_stress_gauntlet.py
+  ```
+- **Engineering & Audit Docs:** [System Architecture & Latency Budget](docs/ARCHITECTURE.md) · [Unit Tests](tests/test_aura_core.py) · [Security & Audit Status](SECURITY.md) · [Peer Review & Contributing](CONTRIBUTING.md)
 
 ---
 

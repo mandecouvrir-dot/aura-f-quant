@@ -32,5 +32,6 @@ bot.mode
 
 # --- local releases & cache ---
 releases/
+benchmarks/data_cache/
 *.pkl
 *.zip
