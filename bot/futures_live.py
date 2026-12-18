@@ -16,6 +16,9 @@ v7.2 Institutional Safety & Execution Upgrades:
 """
 from __future__ import annotations
 
+import logging
+
+
 import hashlib
 import hmac
 import math
@@ -28,7 +31,7 @@ from typing import Any, Optional
 
 import requests
 
-from bot.binance_bridge import _mask_key, _read_env_keys
+from bot.env_utils import mask_key as _mask_key, read_env_keys as _read_env_keys
 from bot.futures_sim import (
     ASSETS,
     COIN_CFG_KEYS,
@@ -39,6 +42,8 @@ from bot.futures_sim import (
     futures_sim,
 )
 from bot.telegram_notify import tg_notifier
+
+logger = logging.getLogger("aura.futures_live")
 
 ROOT = Path(__file__).resolve().parent.parent
 DB_PATH = ROOT / "trades.db"
@@ -56,8 +61,8 @@ def _conn() -> sqlite3.Connection:
     try:
         c.execute("PRAGMA journal_mode=WAL;")
         c.execute("PRAGMA busy_timeout=15000;")
-    except Exception:
-        pass
+    except Exception as exc:
+        logger.warning("Handled non-fatal error in aura.futures_live (L63): %s", exc)
     return c
 
 
@@ -229,8 +234,8 @@ class AuraFLiveEngine:
             _ss = float(self.get_config().get("session_start_balance") or 0.0)
             if _ss > 0.0:
                 self.session_start_balance = _ss
-        except Exception:
-            pass
+        except Exception as exc:
+            logger.warning("Handled non-fatal error in aura.futures_live (L236): %s", exc)
         self.open_positions: list[dict[str, Any]] = []
         self.open_algo_orders: list[dict[str, Any]] = []
         self.symbol_limits: dict[str, dict[str, Any]] = {}
@@ -250,8 +255,8 @@ class AuraFLiveEngine:
             sim_tf = str(futures_sim.get_config().get("timeframe") or "4h").lower()
             if live_tf != sim_tf:
                 futures_sim.update_config({"timeframe": live_tf})
-        except Exception:
-            pass
+        except Exception as exc:
+            logger.warning("Handled non-fatal error in aura.futures_live (L257): %s", exc)
 
     def _load_bar_guard(self) -> None:
         try:
@@ -264,8 +269,8 @@ class AuraFLiveEngine:
                         self._last_signal_bar_ts[sym] = int(r["last_bar_ts"])
                     if float(r["last_trade_ts"] or 0.0) > 0.0:
                         self._last_trade_ts[sym] = float(r["last_trade_ts"])
-        except Exception:
-            pass
+        except Exception as exc:
+            logger.warning("Handled non-fatal error in aura.futures_live (L271): %s", exc)
 
     def _save_bar_guard(self, sym: str, bar_ts: int, trade_ts: float) -> None:
         try:
@@ -280,8 +285,8 @@ class AuraFLiveEngine:
                     """,
                     (sym, int(bar_ts or 0), float(trade_ts or 0.0)),
                 )
-        except Exception:
-            pass
+        except Exception as exc:
+            logger.warning("Handled non-fatal error in aura.futures_live (L287): %s", exc)
 
     def _sync_time(self, force: bool = False) -> None:
         now = time.time()
@@ -294,8 +299,8 @@ class AuraFLiveEngine:
                 if st > 0:
                     self._time_offset_ms = st - int(time.time() * 1000)
                     self._time_sync_ts = now
-        except Exception:
-            pass
+        except Exception as exc:
+            logger.warning("Handled non-fatal error in aura.futures_live (L301): %s", exc)
 
     def _fapi_signed(
         self,
@@ -355,8 +360,8 @@ class AuraFLiveEngine:
             if out:
                 self.symbol_limits = out
                 self._limits_ts = now
-        except Exception:
-            pass
+        except Exception as exc:
+            logger.warning("Handled non-fatal error in aura.futures_live (L362): %s", exc)
 
     def _log_order(
         self,
@@ -574,8 +579,8 @@ class AuraFLiveEngine:
         if "timeframe" in payload:
             try:
                 futures_sim.update_config({"timeframe": tf})
-            except Exception:
-                pass
+            except Exception as exc:
+                logger.warning("Handled non-fatal error in aura.futures_live (L581): %s", exc)
         return {"ok": True, "state": self.get_state()}
 
     def _place_sl_guaranteed(
@@ -717,7 +722,11 @@ class AuraFLiveEngine:
         )
         if ok and isinstance(data, list) and data:
             try:
-                return sum(float(item.get("income") or 0.0) for item in data)
+                return sum(
+                    float(item.get("income") or 0.0)
+                    for item in data
+                    if not item.get("symbol") or item.get("symbol") == symbol
+                )
             except Exception:
                 return None
         return None
@@ -736,8 +745,8 @@ class AuraFLiveEngine:
                 futures_sim.update_config({"timeframe": live_tf})
             if (time.time() - futures_sim.last_poll_ts) >= 8.0 or not futures_sim.snapshots:
                 futures_sim.step(force_poll=True)
-        except Exception:
-            pass
+        except Exception as exc:
+            logger.warning("Handled non-fatal error in aura.futures_live (L743): %s", exc)
 
         equity = float(self.wallet_balance or 0.0) + float(self.unrealized_pnl or 0.0)
         # v7.2 Persistent High-Water Mark (Peak Equity) update in SQLite

@@ -30,7 +30,7 @@ def fmt_ts(ts: float | None) -> str:
 
 def main() -> None:
     if not DB_PATH.exists():
-        print("Khong tim thay trades.db!")
+        print("trades.db not found.")
         return
 
     with sqlite3.connect(str(DB_PATH)) as c:

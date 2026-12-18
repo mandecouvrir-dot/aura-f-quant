@@ -1,13 +1,13 @@
-# Aura F v7.2.1 — Adaptive Fog-Radar Quantitative Futures Terminal
+# Aura F v7.3 — Adaptive Fog-Radar Quantitative Futures Terminal (Open Self-Audit)
 
 [![Aura F CI](https://github.com/mandecouvrir-dot/aura-f-quant/actions/workflows/ci.yml/badge.svg)](https://github.com/mandecouvrir-dot/aura-f-quant/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-amber.svg)](LICENSE)
 [![Status: Experimental Test Build](https://img.shields.io/badge/Status-Experimental%20Test%20Build-orange.svg)](DISCLAIMER.md)
 
-> **⚠️ IMPORTANT NOTICE — EXPERIMENTAL TEST VERSION (v7.2.1) & OPEN SELF-AUDIT**
+> **⚠️ IMPORTANT NOTICE — EXPERIMENTAL TEST VERSION (v7.3) & OPEN SELF-AUDIT**
 >
-> **Aura F v7.2.1 is an experimental quantitative research & testing release.**
-> It has **NOT** undergone a paid third-party financial or security audit — instead, we publish our **CI pipeline, unit tests (`tests/`), architecture/latency docs (`docs/ARCHITECTURE.md`), and reproducible raw-data benchmarks (`benchmarks/`)** so anyone can inspect and verify every claim independently.
+> **Aura F v7.3 is an experimental quantitative research & testing release.**
+> It has **NOT** undergone a paid third-party financial or security audit — instead, we publish our **CI pipeline (`ruff` + `pytest` + TypeScript build), shared signal core (`bot/signal_core.py`), unit/mock-live tests (`tests/`), architecture/latency docs (`docs/ARCHITECTURE.md`), Dockerfile, and reproducible raw-data benchmarks (`benchmarks/`)** so anyone can inspect and verify every claim independently.
 >
 > - **Do NOT over-trust Aura** or treat historical backtests as guaranteed future profits.
 > - **Always start in Paper Trading Mode** before considering any live capital.
@@ -52,9 +52,11 @@ Upgraded from `v7.1` through an institutional quant audit targeting live executi
 
 ---
 
-## 📊 8-Year Stress Gauntlet (`2019 → 2026` · `$5,000` Start · No Withdrawals)
+## 📊 8-Year Stress Gauntlet (`2019 → 2026` · Spot Proxy · `$5,000` Start)
 
-> **Reminder:** These are **historical simulations** (strict closed `4H` & `1D` `shift(1)`, conservative SL-first bar fills, `0.01%/8h` Funding). Live forward-testing is still ongoing — **do NOT assume future live returns will match backtests.**
+> **⚠️ Quantitative Caveats:**
+> - The 8-year simulation uses **Binance Spot klines (`api.binance.com`) as a historical proxy** (since USD-M Futures launched in late 2019–2020) and tests the 2026 `Pure-20` universe backward (**Survivorship / Selection Bias applies** — see [docs/BACKTEST_REPORT.md](docs/BACKTEST_REPORT.md)).
+> - For **native Binance USD-M Futures klines (`fapi.binance.com`)**, see the 5-Year Head-to-Head directly below (`2021-12 → 2026-12`). Live forward-testing is still ongoing.
 
 | Stress Scenario (`2019-01 → 2026-12`, `$5,000` Start, `Pure-20`, `5x ISOLATED`) | Final Equity | Multiple | CAGR / Yr | Trades | WR% | PF | Max DD | Positive Years |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|

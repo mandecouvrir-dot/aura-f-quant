@@ -1,8 +1,21 @@
-# 📊 Aura F v7.2.1 (Quant-Audited) — Backtest & Stress-Test Research Report
+# 📊 Aura F v7.3 — Backtest & Stress-Test Research Report (Open Self-Audit)
 
 > **⚠️ VERIFICATION STATUS: IN PROGRESS (EXPERIMENTAL TEST BUILD)**
 >
-> All figures below are **historical backtest simulations** conducted on Binance historical OHLCV data. **Live forward-testing is still ongoing.** Do **not** assume future live performance will match these simulations, and never risk capital you cannot afford to lose.
+> All figures below are **historical backtest simulations**. **Live forward-testing is still ongoing.**
+> Please read the **Methodological Limitations** below carefully — especially the **Spot Proxy** and **Survivorship Bias** disclosures for the 8-year simulation.
+
+---
+
+## ⚠️ Important Quantitative Disclosures (Read First)
+
+1. **Spot Proxy in the 8-Year (`2019–2026`) Stress Gauntlet:**
+   - Because Binance USD-M Futures (`fapi.binance.com`) launched in late 2019 / 2020, the 8-year script (`benchmarks/run_8y_stress_gauntlet.py`) fetches `2019–2026` klines from the **Binance Spot API (`api.binance.com/api/v3/klines`)** as a historical proxy. Spot candles do **not** reflect perpetual basis spreads, exchange-specific liquidation wicks, or historical dynamic funding spikes.
+   - For **true USD-M Futures klines (`fapi.binance.com`)**, refer to **Section 3 (5-Year Head-to-Head `2021-12 → 2026-12`)**.
+2. **Survivorship / Selection Bias in `Pure-20`:**
+   - The `Pure-20` universe consists of 20 liquid assets selected in 2026 (`SOL, SUI, AVAX, NEAR, UNI, AAVE...`) tested backward to 2019. Although each coin only enters after its real listing date and Scenario 4 simulates 3 permanent `-98%` collapses, excluding failed 2019–2021 top-20 coins (e.g., `LUNA, FTT, EOS, WAVES`) upward-biases long-horizon CAGR.
+3. **Shared Production Signal Core:**
+   - Both `bot/futures_sim.py` and `benchmarks/run_8y_stress_gauntlet.py` import the exact same `compute_v72_autopilot_tier`, `evaluate_swing_signal`, and `rank_signal_score` functions from `bot/signal_core.py` to prevent Research–Production Drift.
 
 ---
 

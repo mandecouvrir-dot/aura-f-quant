@@ -22,6 +22,12 @@ from typing import Any, Optional
 
 import requests
 
+from bot.signal_core import (
+    adx14 as _adx14,
+    compute_v72_autopilot_tier,
+    ema as _ema,
+    rsi as _rsi,
+)
 from bot.telegram_notify import tg_notifier
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -56,46 +62,6 @@ DEFAULT_ON_V72 = set(ASSETS) - {"BTCUSDT"}  # 20 Pure-20 Top Liquid Binance Futu
 DIR_PAUSE_SECONDS_V72 = 8 * 3600  # True 8-hour (2 x 4H candles) direction loss cooldown!
 SYMBOL_COOLDOWN_SECONDS_V72 = 4 * 3600  # True 4-hour (1 x 4H candle) per-symbol cooldown after open/close!
 
-
-def compute_v72_autopilot_tier(equity: float, peak_equity: float) -> dict[str, Any]:
-    """Compute v7.2 Adaptive Drawdown Brake & Fog Radar parameters (shared by Sim & Live)."""
-    pk = max(float(peak_equity or 0.0), float(equity or 0.0))
-    dd_pct = ((pk - equity) / pk * 100.0) if pk > 0 else 0.0
-    if dd_pct >= 25.0:
-        tier = 2
-        pct = 0.045
-        max_open = 2
-        max_same_dir = 1
-        min_body_ratio = 0.50
-        label = "🔴 T2 · STORM SURVIVAL (4.5% × 2 · Body≥50%)"
-    elif dd_pct >= 15.0:
-        tier = 1
-        pct = 0.065
-        max_open = 3
-        max_same_dir = 2
-        min_body_ratio = 0.45
-        label = "🟡 T1 · FOG BRAKE (6.5% × 3 · Body≥45%)"
-    else:
-        tier = 0
-        pct = 0.10
-        max_open = 5
-        max_same_dir = 3
-        min_body_ratio = 0.0
-        label = "🟢 T0 · NORMAL (10% × 5 · Cap 3/dir)"
-    dyn_margin = max(2.0, min(100_000.0, round(equity * pct, 2)))
-    return {
-        "version": "7.2",
-        "tier": tier,
-        "tier_label": label,
-        "peak_equity_usd": round(pk, 2),
-        "drawdown_pct": round(dd_pct, 2),
-        "margin_pct": round(pct * 100.0, 1),
-        "dynamic_margin_usd": dyn_margin,
-        "max_open_trades": max_open,
-        "max_same_dir": max_same_dir,
-        "min_body_ratio": min_body_ratio,
-        "fog_radar_active": min_body_ratio > 0.0,
-    }
 
 
 def _conn() -> sqlite3.Connection:
@@ -258,64 +224,6 @@ def init_futures_sim_db() -> None:
                 (pk, time.time()),
             )
 
-
-def _ema(vals: list[float], period: int) -> float:
-    if not vals:
-        return 0.0
-    k = 2.0 / (period + 1)
-    e = vals[0]
-    for v in vals[1:]:
-        e = v * k + e * (1.0 - k)
-    return e
-
-
-def _rsi(vals: list[float], period: int = 14) -> float:
-    if len(vals) < period + 1:
-        return 50.0
-    gains, losses = [], []
-    for i in range(1, len(vals)):
-        d = vals[i] - vals[i - 1]
-        gains.append(max(0.0, d))
-        losses.append(max(0.0, -d))
-    ag = sum(gains[:period]) / period
-    al = sum(losses[:period]) / period
-    for i in range(period, len(gains)):
-        ag = (ag * (period - 1) + gains[i]) / period
-        al = (al * (period - 1) + losses[i]) / period
-    if al <= 1e-12:
-        return 100.0
-    rs = ag / al
-    return 100.0 - (100.0 / (1.0 + rs))
-
-
-def _adx14(highs: list[float], lows: list[float], closes: list[float]) -> float:
-    n = len(closes)
-    if n < 16:
-        return 20.0
-    trs, pdm, ndm = [], [], []
-    for i in range(1, n):
-        tr = max(highs[i] - lows[i], abs(highs[i] - closes[i - 1]), abs(lows[i] - closes[i - 1]))
-        up_m = highs[i] - highs[i - 1]
-        dn_m = lows[i - 1] - lows[i]
-        trs.append(tr)
-        pdm.append(up_m if (up_m > dn_m and up_m > 0) else 0.0)
-        ndm.append(dn_m if (dn_m > up_m and dn_m > 0) else 0.0)
-    p = 14
-    sm_tr = sum(trs[:p])
-    sm_p = sum(pdm[:p])
-    sm_n = sum(ndm[:p])
-    dxs = []
-    for i in range(p, len(trs)):
-        sm_tr = sm_tr - (sm_tr / p) + trs[i]
-        sm_p = sm_p - (sm_p / p) + pdm[i]
-        sm_n = sm_n - (sm_n / p) + ndm[i]
-        if sm_tr <= 1e-12:
-            continue
-        pdi = 100.0 * (sm_p / sm_tr)
-        ndi = 100.0 * (sm_n / sm_tr)
-        if pdi + ndi > 1e-9:
-            dxs.append(100.0 * abs(pdi - ndi) / (pdi + ndi))
-    return round(sum(dxs[-p:]) / len(dxs[-p:]), 1) if dxs else 20.0
 
 
 def _aggregate_3h_klines(k1h: list[list[Any]]) -> list[list[Any]]:
@@ -791,7 +699,7 @@ class FuturesPaperEngine:
                     {
                         "id": f"{coin.lower()}_rev",
                         "name": f"BOT 2 · RSI EXTREME ({tf.upper()})",
-                        "style": f"RSI(14) ≤28 / ≥72",
+                        "style": "RSI(14) ≤28 / ≥72",
                         "direction": u_r,
                         "confidence": 75 if u_r != "NEUTRAL" else 50,
                         "metric": f"RSI(14) = {rsi_v:.1f}",

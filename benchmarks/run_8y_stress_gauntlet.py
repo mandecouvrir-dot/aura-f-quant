@@ -16,8 +16,8 @@ Methodology:
 from __future__ import annotations
 
 import datetime
-import os
 import pickle
+import sys
 import time
 from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor
@@ -26,6 +26,16 @@ from typing import Any
 
 import numpy as np
 import requests
+
+REPO_ROOT = Path(__file__).resolve().parent.parent
+if str(REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(REPO_ROOT))
+
+from bot.signal_core import (  # noqa: E402
+    compute_v72_autopilot_tier,
+    evaluate_swing_signal,
+    rank_signal_score,
+)
 
 CACHE_DIR = Path(__file__).resolve().parent / "data_cache"
 CACHE_PATH = CACHE_DIR / "spot_4h_1d_2019_present_pure20.pkl"
@@ -337,12 +347,12 @@ def simulate_v721(data, all_ts, fee_rt=0.0014, funding_8h=0.0001, blind_drop_pro
         dd = (peak_eq - eq) / peak_eq * 100.0 if peak_eq > 0 else 0.0
         max_dd = max(max_dd, dd)
 
-        if dd >= 25.0:
-            tier, pct, max_open, max_same_dir, min_body = 2, 0.045, 2, 1, 0.50
-        elif dd >= 15.0:
-            tier, pct, max_open, max_same_dir, min_body = 1, 0.065, 3, 2, 0.45
-        else:
-            tier, pct, max_open, max_same_dir, min_body = 0, 0.10, 5, 3, 0.0
+        tier_info = compute_v72_autopilot_tier(eq, peak_eq)
+        tier = int(tier_info["tier"])
+        pct = float(tier_info["margin_pct"]) / 100.0
+        max_open = int(tier_info["max_open_trades"])
+        max_same_dir = int(tier_info["max_same_dir"])
+        min_body = float(tier_info["min_body_ratio"])
         tiers[tier] += 1
 
         open_syms = {t["sym"] for t in open_trades}
@@ -356,19 +366,24 @@ def simulate_v721(data, all_ts, fee_rt=0.0014, funding_8h=0.0001, blind_drop_pro
             b = data[sym][ts]
             if min_body > 0.0 and b["body_ratio"] < min_body:
                 continue
-            t_dir = 1 if (b["p_close"] > b["e9"] > b["e21"] and b["dp"] >= dp_min) else (-1 if (b["p_close"] < b["e9"] < b["e21"] and b["dp"] <= -dp_min) else 0)
-            r_dir = 1 if b["rsi"] <= 28.0 else (-1 if b["rsi"] >= 72.0 else 0)
-            c_dir = 1 if b["tb_pct"] >= 53.5 else (-1 if b["tb_pct"] <= 46.5 else 0)
-            sig = 0
-            for cand in (1, -1):
-                if b["adx"] >= adx_min and t_dir == cand and b["htf"] == cand and c_dir == cand and r_dir != -cand:
-                    sig = cand; break
-                if b["adx"] < adx_min and r_dir == cand and c_dir == cand and b["htf"] != -cand:
-                    sig = cand; break
+            htf_str = "LONG" if b["htf"] == 1 else ("SHORT" if b["htf"] == -1 else "NEUTRAL")
+            sig_str, _, _, _ = evaluate_swing_signal(
+                close_tf=b["p_close"],
+                ema9=b["e9"],
+                ema21=b["e21"],
+                delta_pct=b["dp"],
+                rsi14=b["rsi"],
+                adx=b["adx"],
+                taker_buy=b["tb_pct"],
+                htf_dir=htf_str,
+                adx_min=adx_min,
+                dp_min=dp_min,
+            )
+            sig = 1 if sig_str == "LONG" else (-1 if sig_str == "SHORT" else 0)
             if sig != 0:
                 if blind_drop_prob > 0.0 and rng.random() < blind_drop_prob:
                     continue
-                score = b["adx"] * (0.5 + b["body_ratio"]) + abs(b["tb_pct"] - 50.0) * 1.5 + abs(b["dp"]) * 10.0
+                score = rank_signal_score(b["adx"], b["body_ratio"], b["tb_pct"], b["dp"])
                 cands.append((score, sym, sig, b["open"]))
 
         if not cands:

@@ -8,16 +8,20 @@ Features:
 """
 from __future__ import annotations
 
+import logging
+
+
 import os
 import queue
 import secrets
-import shutil
 import threading
 import time
 from pathlib import Path
 from typing import Any, Callable, Optional
 
 import requests
+
+logger = logging.getLogger("aura.telegram")
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
 ENV_PATH = ROOT_DIR / ".env"
@@ -100,8 +104,8 @@ class AuraTelegramNotifier:
             pin = f"{secrets.randbelow(900000) + 100000}"
             try:
                 _write_env_keys({"TELEGRAM_ADMIN_PIN": pin})
-            except Exception:
-                pass
+            except Exception as exc:
+                logger.warning("Handled non-fatal error in aura.telegram (L107): %s", exc)
         with self._lock:
             self._token = tok
             self._chat_id = cid
@@ -123,8 +127,8 @@ class AuraTelegramNotifier:
             self._hourly_enabled = bool(enabled)
         try:
             _write_env_keys({"TELEGRAM_HOURLY_ENABLED": "1" if enabled else "0"})
-        except Exception:
-            pass
+        except Exception as exc:
+            logger.warning("Handled non-fatal error in aura.telegram (L130): %s", exc)
 
     def is_hourly_enabled(self) -> bool:
         with self._lock:
@@ -192,8 +196,8 @@ class AuraTelegramNotifier:
                 },
                 timeout=8,
             )
-        except Exception:
-            pass
+        except Exception as exc:
+            logger.warning("Handled non-fatal error in aura.telegram (L199): %s", exc)
 
     def start(self) -> None:
         with self._lock:
@@ -221,8 +225,8 @@ class AuraTelegramNotifier:
                 try:
                     if self._daily_provider:
                         self.send(self._daily_provider())
-                except Exception:
-                    pass
+                except Exception as exc:
+                    logger.warning("Handled non-fatal error in aura.telegram (L228): %s", exc)
             # 2) Health Watchdog (rate-limited to 1 alert / 30 min)
             if (time.time() - last_health_alert_ts) >= 1800.0 and self._health_provider:
                 try:
@@ -230,8 +234,8 @@ class AuraTelegramNotifier:
                     if warn:
                         last_health_alert_ts = time.time()
                         self.send(f"🩺🚨 <b>CẢNH BÁO SỨC KHỎE HỆ THỐNG AURA F v7.2.1</b>\n{warn}")
-                except Exception:
-                    pass
+                except Exception as exc:
+                    logger.warning("Handled non-fatal error in aura.telegram (L237): %s", exc)
 
     def _hourly_report_loop(self) -> None:
         """Send a clean summary report to Telegram once every hour on the hour (HH:00) if enabled."""
@@ -317,8 +321,8 @@ class AuraTelegramNotifier:
                 if cid is not None:
                     self._last_update_id = max(self._last_update_id, int(upd.get("update_id") or 0))
                     return str(cid)
-        except Exception:
-            pass
+        except Exception as exc:
+            logger.warning("Handled non-fatal error in aura.telegram (L324): %s", exc)
         return None
 
     def configure(self, bot_token: str, chat_id: str = "") -> dict[str, Any]:

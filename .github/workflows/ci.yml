@@ -7,8 +7,8 @@ on:
     branches: [ main ]
 
 jobs:
-  python-tests:
-    name: Python Unit & Integration Tests
+  python-quality-and-tests:
+    name: Python Lint (ruff) & Unit Tests
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -20,14 +20,17 @@ jobs:
           python-version: "3.11"
           cache: "pip"
 
-      - name: Install Python dependencies
+      - name: Install dependencies & dev tools
         run: |
           python -m pip install --upgrade pip
-          pip install -r requirements.txt pytest
+          pip install -r requirements.txt pytest ruff
+
+      - name: Lint with ruff
+        run: ruff check bot server scripts benchmarks tests
 
       - name: Compile-check core modules
         run: |
-          python -m py_compile bot/futures_sim.py bot/futures_live.py bot/telegram_notify.py server/dashboard.py scripts/shadow_reconcile.py benchmarks/run_8y_stress_gauntlet.py
+          python -m py_compile bot/signal_core.py bot/env_utils.py bot/futures_sim.py bot/futures_live.py bot/telegram_notify.py server/auth.py server/routes_futures.py server/routes_telegram.py server/dashboard.py scripts/shadow_reconcile.py benchmarks/run_8y_stress_gauntlet.py
 
       - name: Run pytest suite
         env:

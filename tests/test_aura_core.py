@@ -166,7 +166,8 @@ def test_pure20_and_cooldown_invariants():
 def test_fastapi_app_routes_registered():
     from server.dashboard import app
 
-    paths = {getattr(r, "path", "") for r in app.routes}
+    paths = set(app.openapi().get("paths", {}).keys())
+    assert "/api/health" in paths
     assert "/api/state" in paths
     assert "/api/futures_sim/config" in paths
     assert "/api/futures_live/config" in paths
